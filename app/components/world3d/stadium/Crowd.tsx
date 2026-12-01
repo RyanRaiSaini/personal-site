@@ -70,7 +70,13 @@ const END_FROM = 56;
 // scripts/pack-crowd.mjs): seven people, three men and four women, in
 // four poses each, in rows of COLUMNS cells; and the masks of their shirt
 // (red), skin (green), trousers (full blue) and hair (half blue)
-const SHEET = { colour: "/stadium/crowd/crowd-colour.webp", mask: "/stadium/crowd/crowd-mask.webp", plan: "/stadium/crowd/crowd.json" };
+const SHEET = {
+  colour: "/stadium/crowd/crowd-colour.webp",
+  mask: "/stadium/crowd/crowd-mask.webp",
+  plan: "/stadium/crowd/crowd.json",
+  backColour: "/stadium/crowd/crowd-back-colour-small.webp",
+  backMask: "/stadium/crowd/crowd-back-mask-small.webp",
+};
 export const CELLS = 28;
 const COLUMNS = 16;
 const ROWS = Math.ceil(CELLS / COLUMNS);
@@ -89,24 +95,31 @@ const SOFTEN = 0;
 // because the empty corners cost as much to draw as the person
 type Box = [number, number, number];
 
-let sheets: Promise<{ colour: Texture; mask: Texture; boxes: Box[]; tones: number[] }> | null = null;
+let sheets: Promise<{ colour: Texture; mask: Texture; backColour: Texture; backMask: Texture; boxes: Box[]; tones: number[] }> | null = null;
 export function loadSheets() {
   sheets ??= (async () => {
     const loader = new TextureLoader();
     // phones and the "low" setting: the half-size copies, a quarter of the memory
     const size = useWorld.getState().quality === "low" ? "-small" : "";
-    const [colour, mask, plan] = await Promise.all([
+    // the same people seen from behind, for fans the camera sees from the
+    // back (from high in a corner, the stand below): always the half-size
+    // copies, as they are only ever seen from above and some way off
+    const [colour, mask, backColour, backMask, plan] = await Promise.all([
       loader.loadAsync(SHEET.colour.replace(".webp", `${size}.webp`)),
       loader.loadAsync(SHEET.mask.replace(".webp", `${size}.webp`)),
+      loader.loadAsync(SHEET.backColour),
+      loader.loadAsync(SHEET.backMask),
       fetch(SHEET.plan).then((r) => r.json() as Promise<{ boxes: Box[]; tones: number[] }>),
     ]);
     colour.colorSpace = SRGBColorSpace;
+    backColour.colorSpace = SRGBColorSpace;
     mask.colorSpace = NoColorSpace;
-    for (const texture of [colour, mask]) {
+    backMask.colorSpace = NoColorSpace;
+    for (const texture of [colour, mask, backColour, backMask]) {
       texture.anisotropy = 4;
       texture.needsUpdate = true;
     }
-    return { colour, mask, boxes: plan.boxes, tones: plan.tones };
+    return { colour, mask, backColour, backMask, boxes: plan.boxes, tones: plan.tones };
   })();
   return sheets;
 }
@@ -137,11 +150,13 @@ export default function Crowd() {
       shader.uniforms.uFocus = uniforms.uFocus;
       shader.uniforms.uSoft = uniforms.uSoft;
       shader.uniforms.uMask = { value: pictures.mask };
+      shader.uniforms.uBackMap = { value: pictures.backColour };
+      shader.uniforms.uBackMask = { value: pictures.backMask };
       // each cell's outline, and how dark the pictured person's own skin is
       shader.uniforms.uBox = { value: pictures.boxes.map(([left, right, top], c) => new Vector4(left, right, top, pictures.tones[c] ?? 0)) };
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", `#include <common>\nattribute vec3 aShirt;\nattribute vec3 aFan;\nuniform float uJump;\nuniform float uTime;\nuniform float uFocus;\nuniform float uSoft;\nvarying float vBlur;
-varying float vFar;\nuniform vec4 uBox[ ${CELLS} ];\nvarying vec3 vShirt;\nvarying vec3 vSkin;\nvarying vec3 vLegs;\nvarying vec3 vHair;`)
+varying float vFar;\nvarying float vMirror;\nvarying vec2 vBackUv;\nuniform vec4 uBox[ ${CELLS} ];\nvarying vec3 vShirt;\nvarying vec3 vSkin;\nvarying vec3 vLegs;\nvarying vec3 vHair;`)
         .replace(
           "#include <begin_vertex>",
           `#include <begin_vertex>
@@ -188,6 +203,12 @@ varying float vFar;\nuniform vec4 uBox[ ${CELLS} ];\nvarying vec3 vShirt;\nvaryi
           float column = mod( aFan.x + 0.5, ${COLUMNS.toFixed(1)} ) - 0.5;
           float row = floor( ( aFan.x + 0.5 ) / ${COLUMNS.toFixed(1)} );
           vMapUv = vec2( ( fanUv.x + column ) / ${COLUMNS.toFixed(1)}, ( fanUv.y + ${(ROWS - 1).toFixed(1)} - row ) / ${ROWS.toFixed(1)} );
+          // seen from behind, the card shows the picture of his back, turned
+          // the other way round (the back of a card shows it mirrored)
+          vBackUv = vec2( ( mix( box.y, box.x, uv.x ) + column ) / ${COLUMNS.toFixed(1)}, vMapUv.y );
+          // half the fans are mirrored, which swaps which side of the card
+          // counts as its front
+          vMirror = sign( determinant( mat3( instanceMatrix ) ) );
           vShirt = aShirt;
           // darkens the pictured person to each fan's own tone, from the
           // tone they already have (box.w): a picture can only be darkened
@@ -200,9 +221,11 @@ varying float vFar;\nuniform vec4 uBox[ ${CELLS} ];\nvarying vec3 vShirt;\nvaryi
           float h = fract( aFan.z * 29.3 ) * ( 1.0 - 0.6 * aFan.y );
           vHair = h < 0.42 ? vec3( 0.022, 0.018, 0.015 ) : h < 0.66 ? vec3( 0.07, 0.042, 0.025 ) : h < 0.8 ? vec3( 0.17, 0.1, 0.05 ) : h < 0.9 ? vec3( 0.42, 0.3, 0.15 ) : vec3( 0.36, 0.35, 0.34 );`,
         );
-      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vBlur;\nvarying float vFar;\nuniform sampler2D uMask;\nvarying vec3 vShirt;\nvarying vec3 vSkin;\nvarying vec3 vLegs;\nvarying vec3 vHair;").replace(
+      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vBlur;\nvarying float vFar;\nvarying float vMirror;\nvarying vec2 vBackUv;\nuniform sampler2D uMask;\nuniform sampler2D uBackMap;\nuniform sampler2D uBackMask;\nvarying vec3 vShirt;\nvarying vec3 vSkin;\nvarying vec3 vLegs;\nvarying vec3 vHair;").replace(
         "#include <map_fragment>",
-        `vec4 fan = texture2D( map, vMapUv, vBlur + 2.0 * vFar );
+        `// which side of him the camera sees: his front, or his back
+        bool fromBehind = gl_FrontFacing == ( vMirror < 0.0 );
+        vec4 fan = fromBehind ? texture2D( uBackMap, vBackUv, vBlur + 2.0 * vFar - 1.0 ) : texture2D( map, vMapUv, vBlur + 2.0 * vFar );
         // far off, a fan is drawn as a solid patch of his own averaged
         // colours rather than a cut-out figure: a cut-out a pixel or two
         // wide covers one pixel or two as the camera moves, and flickers.
@@ -210,7 +233,7 @@ varying float vFar;\nuniform vec4 uBox[ ${CELLS} ];\nvarying vec3 vShirt;\nvaryi
         // divided by how much of the patch he covers.)
         float solid = smoothstep( 0.35, 0.75, vFar );
         fan.rgb = mix( fan.rgb, fan.rgb / max( fan.a, 0.55 ), solid );
-        vec3 parts = texture2D( uMask, vMapUv, vBlur ).rgb;
+        vec3 parts = fromBehind ? texture2D( uBackMask, vBackUv, vBlur - 1.0 ).rgb : texture2D( uMask, vMapUv, vBlur ).rgb;
         // blue: full for the trousers, half for the hair
         float legs = smoothstep( 0.88, 0.97, parts.b );
         float hair = smoothstep( 0.55, 0.68, parts.b ) * ( 1.0 - legs );
@@ -220,6 +243,9 @@ varying float vFar;\nuniform vec4 uBox[ ${CELLS} ];\nvarying vec3 vShirt;\nvaryi
         // his own hair colour, keeping the picture's light and shade
         float shade = dot( fan.rgb, vec3( 0.3, 0.59, 0.11 ) );
         body = mix( body, vHair * ( 0.6 + 2.2 * shade ), hair );
+        // far off, a touch of the haze's colour. (Less haze and stronger
+        // shirt colour was tried on 2026-12-01: the distant stands flickered
+        // more, 0.10% to or from blue against 0.07%, so it stays as it is.)
         body = mix( body, vec3( 0.2, 0.22, 0.3 ), 0.18 * vFar );
         // and each distant fan a little lighter or darker than the next, so
         // the solid patches still read as people
@@ -227,7 +253,7 @@ varying float vFar;\nuniform vec4 uBox[ ${CELLS} ];\nvarying vec3 vShirt;\nvaryi
         diffuseColor.rgb *= body;
         // the outline from the sharp picture: a softened outline cut off at
         // the alpha test would make fans vanish and reappear over their seats
-        diffuseColor.a *= mix( texture2D( map, vMapUv ).a, 1.0, solid );`,
+        diffuseColor.a *= mix( fromBehind ? texture2D( uBackMap, vBackUv ).a : texture2D( map, vMapUv ).a, 1.0, solid );`,
       ).replace(
         "#include <aomap_fragment>",
         // no sheen of reflected sky on the hair: on a flat picture it is a
@@ -238,7 +264,7 @@ varying float vFar;\nuniform vec4 uBox[ ${CELLS} ];\nvarying vec3 vShirt;\nvaryi
         reflectedLight.directSpecular *= 1.0 - hair;`,
       );
     };
-    material.customProgramCacheKey = () => "crowd-v13";
+    material.customProgramCacheKey = () => "crowd-v15";
     withBakedLight(material, "seat");
 
     const n = seated.length;

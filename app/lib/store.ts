@@ -143,7 +143,9 @@ export const useWorld = create<State>((set, get) => ({
   eggsFound: [],
   lastEgg: null,
   show: null,
-  cheerAt: 0,
+  // long before the page opened: no goal has been cheered yet (at 0, the smoke
+  // and the crowd's jump ran for the first seconds of every visit)
+  cheerAt: -1e9,
   selection: {},
 
   setMode: (mode) => {
