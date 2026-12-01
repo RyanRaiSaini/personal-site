@@ -161,6 +161,20 @@ export const interests: Interest[] = [
 ];
 
 // ------------------------------------------------------------------
+// Ten Deep, my basketball game, has an "About the maker" page that reads this
+// through /api/about (with the photos in gamePhotos, app/data/photos.ts).
+// Basketball only, and short: it is a page in a game, not a résumé.
+// ------------------------------------------------------------------
+
+export const gameAbout = {
+  story: [
+    "I have followed the NBA my whole life. Ten Deep is built on that: real rosters, real contracts, and the old argument over which team would win it all.",
+    "In February 2026, I was selected for a Make-A-Wish experience at NBA All-Star weekend. I went to Media Day, the Rising Stars game and the Celebrity Game, and interviewed Kevin Durant, Shai Gilgeous-Alexander, Adam Silver and Magic Johnson.",
+    "Today, I serve on STARboard, Make-A-Wish Canada's national youth advisory board.",
+  ],
+};
+
+// ------------------------------------------------------------------
 // Projects (the goal). Each project is a goal scored.
 // ------------------------------------------------------------------
 

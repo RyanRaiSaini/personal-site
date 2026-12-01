@@ -1,25 +1,34 @@
-import { about, profile, projects } from "../../data/portfolio";
+import { gameAbout, profile } from "../../data/portfolio";
+import { gamePhotos, type Photo } from "../../data/photos";
 
-// The About text as JSON, for other sites and apps of mine to show (Ten Deep's
-// "About the maker" page reads it). Built from the same data as the About section,
-// so editing app/data/portfolio.ts updates both. No email address or phone number.
-// It touches no request data, so it is built once when the site is deployed.
+// The "About the maker" page in Ten Deep, my basketball game, as JSON: name,
+// headline, the short basketball story, photos and links. Built from
+// app/data/portfolio.ts (gameAbout, profile) and app/data/photos.ts (gamePhotos),
+// so editing those updates the game. No email address or phone number: the game
+// shows its own support address. It touches no request data, so it is built once
+// when the site is deployed.
+
+const picture = (p: Photo, src: string) => ({
+  src: `${profile.siteUrl}${src}`,
+  alt: p.alt,
+  caption: p.caption,
+  width: p.width,
+  height: p.height,
+});
 
 export function GET() {
   const body = {
-    version: 1,
+    version: 2,
     name: profile.name,
     headline: profile.headline,
-    seeking: profile.seeking,
     siteUrl: profile.siteUrl,
-    paragraphs: about.paragraphs,
-    facts: about.facts,
+    story: gameAbout.story,
+    lead: picture(gamePhotos.lead, gamePhotos.lead.src),
+    photos: gamePhotos.more.map((p) => picture(p, p.thumb)),
     links: [
       { label: "Website", href: profile.siteUrl },
-      { label: "GitHub", href: profile.githubUrl },
       { label: "LinkedIn", href: profile.linkedinUrl },
     ],
-    projects: projects.map((p) => ({ id: p.id, title: p.title, summary: p.summary, href: `${profile.siteUrl}/projects` })),
   };
   return Response.json(body, {
     headers: {

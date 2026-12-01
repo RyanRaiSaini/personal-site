@@ -309,7 +309,7 @@ There are no audio files. Everything is generated in the browser, and it is sile
 | What if the stadium fails to load? | A loading bar shows progress; after 12 seconds it offers the flat view; if the 3D breaks, the flat view opens by itself | `app/components/world/WorldShell.tsx` |
 | Light or dark on first load? | The roof follows Brampton: dark at night. Decided before the page paints. | the `bootScript` in `app/layout.tsx` |
 | When is the start screen shown? | Home page, once per visit, on the 3D tour only, and not for visitors who have asked their device for less motion. "Start the tour" plays the walk-out and opens About; "Skip to the stadium" goes to the overview. The top bar is there throughout. | `bootScript` in `app/layout.tsx`, `app/lib/intro.ts`, `app/components/world/WorldShell.tsx`, `world3d/camera/Intro.tsx` |
-| What other apps of mine see (Ten Deep's "About the maker" page) | The About paragraphs, the Profile facts, the links (website, GitHub, LinkedIn) and the project titles, as JSON at `/api/about`. It reads `profile`, `about` and `projects`, so editing those updates it too; no email or phone. | `app/api/about/route.ts` |
+| What Ten Deep's "About the maker" page shows | My name and headline, the short basketball story (`gameAbout`), the photos (`gamePhotos`: one at the top, four small ones) and two links (website, LinkedIn), as JSON at `/api/about`. No email or phone: the game adds its own support address. | `app/data/portfolio.ts`, `app/data/photos.ts`, `app/api/about/route.ts` |
 | Where does the GitHub data come from? | GitHub's public contribution calendar, refreshed hourly, with a saved copy as a fallback | `app/api/contributions/route.ts`, `app/lib/githubParse.ts` |
 
 ---

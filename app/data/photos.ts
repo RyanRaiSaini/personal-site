@@ -59,5 +59,9 @@ const lounge = photo("allstar-lounge", "All-Star weekend", "Ryan with two guests
 // The lead photo of the album, also framed on the press-room wall
 export const albumLead = teamStars;
 
+// Ten Deep's "About the maker" page (read through /api/about): the photo at the
+// top, then the small ones underneath, in order. Captions stay general.
+export const gamePhotos = { lead: teamStars, more: [mediaDayAutograph, mediaDay1, risingStars1, arena] };
+
 // The press-room album, in order
 export const album: Photo[] = [teamStars, mediaDayAutograph, teamWorld, mediaDay1, risingStars1, arena, teamStripes, mediaDay2, risingStars2, lounge, mediaDay3, risingStars3, risingStars4];
