@@ -37,7 +37,7 @@ const WIND = { x: 0.85, z: 0.53 };
 type Kind = { name: string; share: number; draw: (ctx: CanvasRenderingContext2D, x: number, w: number, h: number) => void };
 
 // the maple leaf, as a polygon round its centre (x right, y up, about -1 to 1)
-const LEAF: [number, number][] = [
+export const LEAF: [number, number][] = [
   [0, 1], [0.12, 0.74], [0.3, 0.83], [0.22, 0.4], [0.46, 0.63], [0.52, 0.49], [0.78, 0.55], [0.66, 0.29], [0.8, 0.24],
   [0.46, -0.05], [0.53, -0.21], [0.08, -0.15], [0.06, -0.6], [-0.06, -0.6], [-0.08, -0.15], [-0.53, -0.21], [-0.46, -0.05],
   [-0.8, 0.24], [-0.66, 0.29], [-0.78, 0.55], [-0.52, 0.49], [-0.46, 0.63], [-0.22, 0.4], [-0.3, 0.83], [-0.12, 0.74],

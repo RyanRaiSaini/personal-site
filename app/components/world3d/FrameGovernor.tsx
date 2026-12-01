@@ -14,8 +14,9 @@ import { rig } from "./camera/CameraRig";
 //            the pointer, drags, types or scrolls, and while something
 //            is in motion (a camera flight, the roof, the walk-out, a
 //            goal celebration)
-//   ambient  30 pictures a second, for a while after that: enough for
-//            the slow drift round the stadium and the players' idling
+//   ambient  for a while after that: every frame on a machine that draws
+//            quickly (SMOOTH_IDLE_UNDER), otherwise 30 a second, for the
+//            slow drift round the stadium and the players' idling
 //   rest     nothing is drawn at all until the visitor does something.
 //            Also whenever the tab is hidden.
 //
@@ -38,6 +39,12 @@ import { rig } from "./camera/CameraRig";
 // ms at full rate after the visitor last did something
 const FULL_FOR = 1500;
 const AMBIENT_GAP = 1000 / 30;
+// ...unless a picture takes less than this many ms to draw: then the idle
+// motion (the drift round the stadium, the players idling, the crowd's
+// sway) is drawn at the full rate too, so it glides instead of stepping.
+// Slower machines keep 30 a second, to stay cool. (Ryan asked for
+// smoother motion, 2026-12-01.)
+const SMOOTH_IDLE_UNDER = 9;
 // ms after the last input before the picture stops altogether
 const REST_AFTER = { home: 45_000, section: 15_000, reducedMotion: 4_000, start: 4_000 };
 // Under this many frames a second at full rate, step the quality down.
@@ -63,7 +70,7 @@ function paceNow(now: number): Pace {
 
 // The dynamic resolution's state: drawing time gathered since the last
 // judgement, the share of the full size now drawn, and the full size
-const drawing = { ms: 0, scale: 1, full: null as number | null };
+const drawing = { ms: 0, scale: 1, full: null as number | null, recent: 12 };
 
 export default function FrameGovernor() {
   const invalidate = useThree((s) => s.invalidate);
@@ -77,7 +84,10 @@ export default function FrameGovernor() {
     gl.render = function (scene, camera) {
       const start = performance.now();
       draw.call(this, scene, camera);
-      drawing.ms += performance.now() - start;
+      const took = performance.now() - start;
+      drawing.ms += took;
+      // a running average of the last few dozen pictures
+      drawing.recent += (took - drawing.recent) * 0.05;
     };
     return () => {
       gl.render = draw;
@@ -168,7 +178,8 @@ export default function FrameGovernor() {
       }
       if (pace === "full") judge(now);
       else lastFull = 0;
-      if (pace === "full" || now - lastDrawn >= AMBIENT_GAP - 1) {
+      const gap = drawing.recent < SMOOTH_IDLE_UNDER ? 0 : AMBIENT_GAP - 1;
+      if (pace === "full" || now - lastDrawn >= gap) {
         lastDrawn = now;
         invalidate();
       }

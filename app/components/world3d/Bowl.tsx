@@ -5,6 +5,7 @@ import Photographers from "./stadium/Photographers";
 import Stewards from "./stadium/Stewards";
 import Frozen from "./Frozen";
 import MatchStaff from "./stadium/MatchStaff";
+import TierBanners from "./stadium/TierBanners";
 import PitchCameras from "./stadium/PitchCameras";
 import { Suspense, useEffect } from "react";
 import { useWorld } from "../../lib/store";
@@ -48,6 +49,7 @@ export default function Bowl({ children }: { children?: React.ReactNode }) {
         <Loaded />
       </Suspense>
       <Pitch />
+      <TierBanners />
       <GroundLit>
         <Goals />
         <PitchSide />
