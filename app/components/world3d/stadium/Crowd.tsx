@@ -80,6 +80,9 @@ const POSES_EACH = 4;
 const MEN = [0, 1, 6];
 const WOMEN_PEOPLE = [2, 3, 4, 5];
 const WOMEN = 0.4;
+// how much the crowd softens away from the camera's subject in a close
+// shot, 0 (sharp) to 1 (the full long-lens look)
+const SOFTEN = 0;
 
 // how much of his cell each person fills, [left, right, top] as shares of
 // it (written by scripts/pack-crowd.mjs): each fan's card is cut to that,
@@ -303,11 +306,13 @@ varying float vFar;\nuniform vec4 uBox[ ${CELLS} ];\nvarying vec3 vShirt;\nvaryi
     const jump = since >= 0 && since < CHEER_SECONDS ? Math.min(1, since * 4) * Math.min(1, (CHEER_SECONDS - since) * 1.5) : 0;
     uniforms.uJump.value = jump;
     uniforms.uTime.value = atmo.time;
-    // the camera's subject: how far it is, and how strongly the rest blurs
-    // (not at all in wide shots, fully in a close-up)
+    // the camera's subject: how far it is. The crowd used to soften round
+    // it as a long lens would, but Ryan found the stands too blurred to
+    // enjoy in the sections (2026-12-01): the crowd now stays sharp
+    // (uSoft 0). Raise SOFTEN to bring some of the lens look back.
     const focus = rig.position.distanceTo(rig.target);
     uniforms.uFocus.value = focus;
-    uniforms.uSoft.value = Math.min(1, Math.max(0, (28 - focus) / 18));
+    uniforms.uSoft.value = SOFTEN * Math.min(1, Math.max(0, (28 - focus) / 18));
     if (jump > 0) stir();
   });
 

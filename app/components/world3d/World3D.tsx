@@ -37,6 +37,10 @@ function DevTools() {
       rig.override = x === undefined || y === undefined || z === undefined ? null : { position: [x, y, z], target: [tx, ty, tz], fov };
       rig.overrideStiffness = 60;
       rig.snapOverride = true;
+      // the picture may be resting: wake it so the new view is drawn
+      const { activity } = await import("./activity");
+      activity.lastInput = performance.now();
+      activity.wake?.();
     };
     w.__camera = camera;
     w.__scene = scene;

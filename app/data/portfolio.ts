@@ -732,6 +732,11 @@ export const eggs: Egg[] = [
 // The home screen's buttons and its one line of help
 // ------------------------------------------------------------------
 
+// The picture shown when a link to the site is shared (app/opengraph-image.tsx)
+export const shareCard = {
+  tagline: "A portfolio inside a 3D football stadium",
+};
+
 export const home = {
   projects: "View projects",
   tour: "Start the tour",

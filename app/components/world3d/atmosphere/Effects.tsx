@@ -48,7 +48,7 @@ function Composer() {
   const camera = useThree((s) => s.camera);
   const grade = useMemo(() => new BroadcastGrade(), []);
   // A camera lens's shallow focus: sharp on what the camera looks at, the
-  // stands behind melting away and the lights turning to soft discs.
+  // stands behind a little softer and the lights turning to soft discs.
   // Wide shots are sharp throughout, as on television; the closer the
   // subject, the stronger the blur. Worked out at half size, to stay cheap.
   const lens = useMemo(() => {
@@ -63,7 +63,9 @@ function Composer() {
     grade.uniforms.get("uGradeExposure")!.value = gl.toneMappingExposure;
     lens.target!.copy(rig.target);
     const focus = rig.position.distanceTo(rig.target);
-    lens.bokehScale = 3.2 * Math.min(1, Math.max(0, (28 - focus) / 18));
+    // a light touch: strong enough to lift the subject, not so strong
+    // the stands turn to mush (it was 3.2; Ryan found that too blurred)
+    lens.bokehScale = 1.1 * Math.min(1, Math.max(0, (28 - focus) / 18));
     lens.cocMaterial.worldFocusRange = Math.max(3, focus * 0.6);
   });
 

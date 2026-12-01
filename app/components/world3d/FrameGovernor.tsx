@@ -22,7 +22,7 @@ import { rig } from "./camera/CameraRig";
 // It also keeps the picture smooth on slower machines. First, dynamic
 // resolution, as games do: it times how long each picture takes to draw,
 // and when that is too long for a smooth frame rate it draws the picture
-// a little smaller (down to RESOLUTION.min of the full size), going back
+// a little smaller (down to RESOLUTION.min, 80%, of the full size), going back
 // up when there is time to spare. On a slow laptop the graphics chip
 // filling pixels was what held the frame rate down (2026-11-24): three
 // quarters of the resolution drew in about 16 ms instead of 26. Timing the
@@ -45,7 +45,8 @@ const REST_AFTER = { home: 45_000, section: 15_000, reducedMotion: 4_000, start:
 const SLOW = 24;
 // Dynamic resolution: the share of the full picture size, and the drawing
 // times (ms a picture) that make it step down or back up
-const RESOLUTION = { min: 0.7, step: 0.1, slowerThan: 16, fasterThan: 8 };
+// (min was 0.7; at that size the stands looked soft, so it stops at 0.8)
+const RESOLUTION = { min: 0.8, step: 0.1, slowerThan: 16, fasterThan: 8 };
 
 function paceNow(now: number): Pace {
   if (document.hidden) return "rest";

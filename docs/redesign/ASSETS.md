@@ -116,6 +116,14 @@ CMU Serif is used only to set the résumé PDF (`scripts/build-resume-pdf.mjs`),
 | BHive | A diagram drawn for this site from the project's own description. No screenshot: the tool is internal to the City of Brampton. |
 | Personal website | Pictures of this site, taken with `npm run shots` and a goal replay caught mid-shot. |
 
+## The shared-link picture
+
+| | |
+|---|---|
+| What | The picture shown when a link to the site is shared (`app/opengraph-image.tsx`) |
+| Background | A picture of this site's stadium at half past five, floodlights on (`assets/og/stadium.jpg`) |
+| Fonts | Saira Condensed (800, 600) and Saira (500) from Google Fonts, SIL Open Font License (`assets/og/*.ttf`) |
+
 ## Not used, on purpose
 
 - No club crest, kit design, sponsor mark or anthem. The boards round the pitch and the ring of screens are blank.

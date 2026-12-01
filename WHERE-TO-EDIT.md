@@ -129,7 +129,7 @@ Each section has one file that lays out its content. They are used by both the 3
 | The red card on the 404 page | `.red-card` | `app/globals.css` |
 | The fonts (Saira for text, Saira Condensed for headings and buttons) | | `app/fonts.ts` |
 | The browser tab icon (my initials) | | `app/icon.svg` |
-| The picture shown when the link is shared | | `app/opengraph-image.tsx` |
+| The picture shown when the link is shared (LinkedIn, messages, Slack): the floodlit stadium with my name plate; its one line of copy | `shareCard` in `portfolio.ts`; the layout in the file beside; the background picture and fonts in `assets/og/`. After a change, run the address through linkedin.com/post-inspector so LinkedIn fetches the new one | `app/opengraph-image.tsx` |
 
 ---
 
@@ -303,6 +303,7 @@ There are no audio files. Everything is generated in the browser, and it is sile
 | Question | Answer | File |
 |---|---|---|
 | Who gets the 3D tour and who gets the flat match view? | Phones and browsers without WebGL get the match view unless the visitor picks "3D tour". The choice is remembered. | `app/components/world/WorldShell.tsx` |
+| How soft the crowd goes behind the camera's subject in a close shot (0 sharp, 1 the full long-lens look) | `SOFTEN` | `app/components/world3d/stadium/Crowd.tsx` |
 | How good should the 3D be on this device? | Guessed from the device (three levels). While moving, the picture is drawn smaller (down to 70%) when a frame takes too long to draw, and back up when there is time to spare (dynamic resolution, `RESOLUTION`); then the level is lowered if the frame rate still drops below 24 | `app/lib/quality.ts`, `app/components/world3d/FrameGovernor.tsx` |
 | Parts of the stadium that never move, placed once and then skipped every frame | wrap them in `Frozen` (only things that never move) | `app/components/world3d/Frozen.tsx`, used in `world3d/Bowl.tsx` |
 | How often is the stadium redrawn? | Every frame while something moves or the visitor is doing something, 30 a second for a while after, then not at all until the next input. Never while the tab is hidden. | `REST_AFTER` in `app/components/world3d/FrameGovernor.tsx` |

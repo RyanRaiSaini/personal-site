@@ -428,3 +428,9 @@ Comparing the site with other portfolios and recruiter advice, the most repeated
 - **Empyrean:** the live dashboard I built, naming a touched bottle by brand, and a hazard warning. **BHive:** a five-step diagram of the workflow (the tool is internal). **Personal website:** the stadium, a goal replay, the ticket office and the dressing room. All seven come to about 330 KB.
 - A short video of the stadium was tried, recorded from the page in the headless browser; it dropped most frames during the camera's flight, so stills were used instead.
 - Empyrean now shows the team's HackUMass poster, which Ryan supplied, with a close-up of its live camera frame (a fingertip on a toothpaste tube, named by the system), in place of the dashboard screenshots.
+
+### A sharp crowd in the sections, and a new shared-link picture (2026-12-01)
+
+- **The crowd no longer blurs in close shots.** Ryan found the stands too blurred to enjoy while going through the sections. Three things softened them: the crowd's own long-lens softening, which grew as the camera closed on its subject (now off, `SOFTEN` 0 in `stadium/Crowd.tsx`); the depth of field at the high setting (now a light touch, `bokehScale` 1.1, was 3.2, `atmosphere/Effects.tsx`); and dynamic resolution, which now stops at 80% of the full size (was 70%, `FrameGovernor.tsx`). Flicker on the stands unchanged: 0.02% to or from blue at 8 cm, 0.07% at 20 cm.
+- **The picture shown when the link is shared** (LinkedIn's thumbnail) is the floodlit stadium with my name on the home screen's blue plate, in Saira, and a gold-edged line, "A portfolio inside a 3D football stadium" (`app/opengraph-image.tsx`, `shareCard` in `portfolio.ts`, `assets/og/`). It is drawn once at build time.
+- **`__look` now wakes the picture** when it has come to rest (`World3D.tsx`): the flicker test had been comparing two frozen frames, which read 0.00%.
