@@ -1,5 +1,6 @@
 "use client";
 
+import { stepOf } from "../activity";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, type Points } from "three";
@@ -60,7 +61,7 @@ export default function Fireworks() {
   }, [data]);
 
   useFrame((_, delta) => {
-    const dt = Math.min(delta, 0.05);
+    const dt = stepOf(delta);
     const time = atmo.time;
 
     if (active && show) {

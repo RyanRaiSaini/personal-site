@@ -50,6 +50,10 @@ const REST_AFTER = { home: 45_000, section: 15_000, reducedMotion: 4_000, start:
 // Under this many frames a second at full rate, step the quality down.
 // (Some laptops cap browsers at 30 to save battery, so 30 must not count as slow.)
 const SLOW = 24;
+// Held to half the screen's rate when the full-rate frame rate stays under
+// `below` of the screen's; let go when a picture takes under
+// `releaseUnder` of a frame to draw
+const HALF_RATE = { below: 0.8, releaseUnder: 0.55 };
 // Dynamic resolution: the share of the full picture size, and the drawing
 // times (ms a picture) that make it step down or back up
 // (min was 0.7; at that size the stands looked soft, so it stops at 0.8)
@@ -123,6 +127,19 @@ export default function FrameGovernor() {
     let judgeAfter = performance.now() + 4000;
     let framesAtStart = activity.frames;
     const fixedSize = new URLSearchParams(window.location.search).has("quality");
+    // The screen's own rate, measured from the gaps between frames (there
+    // is no way to ask for it), and whether the picture is held to half of
+    // it: a machine that cannot keep up draws every other frame, an even 30
+    // on a 60 Hz screen, rather than an uneven 35 to 45 that judders
+    // (HALF_RATE; the research of 2026-12-01).
+    const gaps: number[] = [];
+    let lastTick = 0;
+    let half = false;
+    const refresh = () => {
+      if (gaps.length < 20) return 1000 / 60;
+      const sorted = [...gaps].sort((a, b) => a - b);
+      return sorted[Math.floor(sorted.length / 2)];
+    };
 
     const judge = (now: number) => {
       if (lastFull && now - lastFull < 250 && now > judgeAfter) {
@@ -155,6 +172,13 @@ export default function FrameGovernor() {
         return;
       }
 
+      // held to half the screen's rate when it cannot keep up with it; let
+      // go once drawing is comfortably quick again
+      const interval = refresh();
+      if (!half && rate < (1000 / interval) * HALF_RATE.below && rate >= SLOW) half = true;
+      else if (half && perPicture > 0 && perPicture < interval * HALF_RATE.releaseUnder) half = false;
+      activity.halfRate = half;
+
       slowSpells = rate < SLOW ? slowSpells + 1 : 0;
       if (slowSpells < 2) return;
       slowSpells = 0;
@@ -174,12 +198,20 @@ export default function FrameGovernor() {
       if (pace === "rest") {
         // stop altogether: nothing runs until `wake` is called
         lastFull = 0;
+        lastTick = 0;
         return;
       }
       if (pace === "full") judge(now);
       else lastFull = 0;
-      const gap = drawing.recent < SMOOTH_IDLE_UNDER ? 0 : AMBIENT_GAP - 1;
-      if (pace === "full" || now - lastDrawn >= gap) {
+      // the gaps between frames, for the screen's rate
+      if (lastTick && now - lastTick < 100) {
+        gaps.push(now - lastTick);
+        if (gaps.length > 90) gaps.shift();
+      }
+      lastTick = now;
+      const ambientGap = drawing.recent < SMOOTH_IDLE_UNDER ? 0 : AMBIENT_GAP - 1;
+      const gap = pace === "full" ? (half ? refresh() * 2 - 3 : 0) : Math.max(ambientGap, half ? refresh() * 2 - 3 : 0);
+      if (now - lastDrawn >= gap) {
         lastDrawn = now;
         invalidate();
       }

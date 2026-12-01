@@ -31,10 +31,16 @@ const sheets = new Map<Sheet, Promise<[HTMLImageElement, HTMLImageElement]>>();
 function loadImage(src: string) {
   return new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image();
-    image.onload = () => resolve(image);
+    // decoded off the main thread before use, not on first drawing
+    image.onload = () => image.decode().then(() => resolve(image), () => resolve(image));
     image.onerror = reject;
     image.src = src;
   });
+}
+// Starts fetching and decoding the people's pictures before a room needs
+// them (World3D.tsx calls this when idle)
+export function preloadPeople() {
+  for (const sheet of ["crowd", "crowd-back", "queue"] as const) void load(sheet).catch(() => undefined);
 }
 function load(sheet: Sheet) {
   let pair = sheets.get(sheet);

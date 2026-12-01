@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo } from "react";
 import { stir } from "../activity";
-import { Color, MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, TextureLoader, type Texture } from "three";
+import { Color, ImageBitmapLoader, MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture } from "three";
 
 // ------------------------------------------------------------------
 // Real materials for the rooms: photographed surfaces from Poly Haven
@@ -51,12 +51,22 @@ export type SurfaceOptions = {
 // so it can repeat it differently (the copies share the image). A copy
 // made before the picture arrives must be told when it does, or it is
 // never sent to the graphics card.
+//
+// The pictures are decoded off the main thread (ImageBitmapLoader): as
+// plain images they were decoded the first time they were drawn, which
+// froze the page for about a second on entering a room (2026-12-01).
+// Decoding turns them the right way up, so they are not flipped again.
+const bitmaps = new ImageBitmapLoader().setOptions({ imageOrientation: "flipY" });
 const loaded = new Map<string, { base: Texture; ready: boolean; waiting: Set<Texture> }>();
 function picture(file: string, colour: boolean): Texture {
   let entry = loaded.get(file);
   if (!entry) {
     const waiting = new Set<Texture>();
-    const base = new TextureLoader().load(`/stadium/textures/${file}.webp`, () => {
+    const base = new Texture();
+    base.flipY = false;
+    bitmaps.load(`/stadium/textures/${file}.webp`, (bitmap) => {
+      base.source.data = bitmap;
+      base.needsUpdate = true;
       const it = loaded.get(file);
       if (it) it.ready = true;
       for (const copy of waiting) copy.needsUpdate = true;
@@ -127,4 +137,14 @@ export function useSurface(name: SurfaceName, options: SurfaceOptions = {}): Mes
   const material = useMemo(() => surfaceMaterial(name, options), [key]);
   useEffect(() => () => disposeSurface(material), [material]);
   return material;
+}
+
+// Starts fetching and decoding every surface's pictures, so they are
+// ready before a room is first opened (World3D.tsx calls this when idle)
+export function preloadSurfaces() {
+  for (const { file, colour } of Object.values(SURFACES)) {
+    if (colour) picture(`${file}_diff`, true);
+    picture(`${file}_nor`, false);
+    picture(`${file}_arm`, false);
+  }
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { stepOf } from "../activity";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { AdditiveBlending, BufferAttribute, BufferGeometry, type LineBasicMaterial, type LineSegments, type Points, type PointsMaterial } from "three";
@@ -67,7 +68,7 @@ export default function Precipitation() {
   }, [data]);
 
   useFrame((_, delta) => {
-    const dt = Math.min(delta, 0.05);
+    const dt = stepOf(delta);
     // nothing falls through a closed roof
     const open = 1 - atmo.roof * atmo.roof * (3 - 2 * atmo.roof);
     const amount = atmo.precipitation * open;

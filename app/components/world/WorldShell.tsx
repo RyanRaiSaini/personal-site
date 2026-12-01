@@ -27,6 +27,8 @@ const World3D = dynamic(() => import("../world3d/World3D"), { ssr: false });
 
 // How long the curtain takes to close before the view cuts, in ms
 const CURTAIN_MS = 330;
+// The longest the curtain waits for a room to be made ready, in ms
+const WARM_MAX = 4000;
 // How long to wait for the stadium before offering the flat view, in ms
 const SLOW_MS = 12_000;
 
@@ -164,9 +166,19 @@ export default function WorldShell() {
     // Into or out of a room: close the curtain, cut, open it again
     store.setCurtain(true);
     let opening = 0;
+    let waited = 0;
+    // open once the new place is ready: a room compiles its shaders behind
+    // the curtain (rooms/Rooms.tsx) rather than freezing the picture; never
+    // wait longer than WARM_MAX
+    const open = () => {
+      if (useWorld.getState().warming && waited < WARM_MAX) {
+        waited += 50;
+        opening = window.setTimeout(open, 50);
+      } else useWorld.getState().setCurtain(false);
+    };
     const cutting = window.setTimeout(() => {
       useWorld.getState().setSection(targetId, true);
-      opening = window.setTimeout(() => useWorld.getState().setCurtain(false), 90);
+      opening = window.setTimeout(open, 90);
     }, CURTAIN_MS);
     return () => {
       window.clearTimeout(cutting);

@@ -8,7 +8,7 @@ import { useWorld } from "../../../lib/store";
 import { daylight, sunPosition, twilight } from "../../../lib/sun";
 import { currentInstant } from "../../../lib/time";
 import { overcastAmount, precipitationAmount } from "../../../lib/weather";
-import { stir } from "../activity";
+import { stepOf, stir } from "../activity";
 import { sceneOf } from "../spots";
 import { bake } from "../stadium/bakedLight";
 import { SUN_DIRECTION, tune } from "./daylight";
@@ -55,7 +55,7 @@ export default function AtmosphereDriver() {
   const first = useRef(true);
 
   useFrame((_, delta) => {
-    const dt = Math.min(delta, 0.1);
+    const dt = stepOf(delta);
     const state = useWorld.getState();
     atmo.time += dt;
 

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { DoubleSide, type Group, type Mesh, type MeshBasicMaterial } from "three";
 import { useWorld } from "../../../lib/store";
 import type { SectionId } from "../../../sections/registry";
-import { stir } from "../activity";
+import { stir, stepOf } from "../activity";
 import { atmo } from "../atmosphere/state";
 import { rig } from "../camera/CameraRig";
 import { clickable } from "../rooms/common";
@@ -285,7 +285,7 @@ export default function Cast() {
   };
 
   useFrame((frame, delta) => {
-    const dt = Math.min(delta, 0.1);
+    const dt = stepOf(delta);
     const world = useWorld.getState();
     const current = world.show;
     const goal = current?.kind === "goal" ? current : null;

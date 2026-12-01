@@ -19,6 +19,8 @@ export const activity = {
   wake: null as null | (() => void),
   // how many pictures have been drawn since the page opened (for measuring)
   frames: 0,
+  // whether the picture is held to half the screen's rate (FrameGovernor.tsx)
+  halfRate: false,
 };
 
 // For measuring from outside (scripts/measure.mjs) and from the console
@@ -30,4 +32,14 @@ export function stir(ms = 300) {
   const until = performance.now() + ms;
   if (until > activity.busyUntil) activity.busyUntil = until;
   activity.wake?.();
+}
+
+// How far time moves on for this picture, from the frame's own `delta`
+// (seconds). Coming out of a rest the gap is the whole pause: counted as
+// one ordinary frame, or motion would jump forward the moment it starts.
+// Otherwise held under 50 ms, so a slow frame slows motion a little
+// rather than making it skip. (The research of 2026-12-01.)
+export function stepOf(delta: number) {
+  if (delta > 0.25) return 1 / 60;
+  return Math.min(delta, 0.05);
 }

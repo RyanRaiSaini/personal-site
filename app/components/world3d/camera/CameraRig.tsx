@@ -4,7 +4,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import { PerspectiveCamera, Vector3 } from "three";
 import { useWorld } from "../../../lib/store";
-import { stir } from "../activity";
+import { stepOf, stir } from "../activity";
 import { atmo } from "../atmosphere/state";
 import { ORBIT, orbitPose, poseOf, type Pose } from "../spots";
 
@@ -200,7 +200,7 @@ export default function CameraRig() {
   }, [gl]);
 
   useFrame((_, delta) => {
-    const dt = Math.min(delta, 0.1);
+    const dt = stepOf(delta);
     const c = current.current;
     const f = flight.current;
     const state = useWorld.getState();

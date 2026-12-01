@@ -445,3 +445,22 @@ Comparing the site with other portfolios and recruiter advice, the most repeated
 
 - **Fans' banners over the fronts of the upper tiers** (`stadium/TierBanners.tsx`): 21 cloths, 5 to 8 m wide, in the club's colours (white with a navy band, navy and gold, royal and white halves, a royal sash, gold and navy) and Canada's flag. No words and no crests. They hang from the top of each tier's front wall, with broad folds, a slight sag along the bottom and the shade of the tier above, and keep clear of the GitHub board. One instanced mesh; flicker on the stands unchanged.
 - **Smoother idle motion on quick machines** (`FrameGovernor.tsx`, `SMOOTH_IDLE_UNDER`): the drift round the stadium, the players' idling and the crowd's sway were drawn at 30 a second once the visitor stopped moving; on a machine that draws a picture in under 9 ms they now run at the full rate. Slower machines keep 30, to stay cool.
+
+### Smoother motion: no freezes on entering rooms, even frame pacing (2026-12-01)
+
+Ryan asked for smoother animation and for a long research pass. A research agent read about forty sources (three.js forums and source, Chrome and Khronos notes, Unity/Godot frame-pacing write-ups, a frame-timing study). Measured first, walking through a visit in a browser and timing every frame:
+
+| moment | before | after |
+|---|---|---|
+| entering a room (Skills) | one freeze of 2.5 to 3.4 s | longest pause 0.43 s, behind the curtain |
+| entering another (Awards) | 2.2 s | 0.73 s, behind the curtain |
+| goal replay, flights between nearby places | steady 60 | unchanged |
+
+What was found and done:
+- **The room freezes were shader compiling.** A room needs 20 to 65 shaders; three.js compiled them all on the spot at the first draw, and on Windows the browser waits for the graphics driver inside `getProgramParameter`. Now (`rooms/Rooms.tsx`, `warm.ts`): the room is built with its surfaces hidden, its shaders are compiled in the background (`compileAsync`, parallel compiling), its pictures are sent to the graphics chip one a frame, and its surfaces are revealed a kind at a time while the curtain stays drawn (`warming` in the store; the curtain waits up to 4 s, `WARM_MAX` in `WorldShell.tsx`).
+- **Two traps found on the way (the research agent spotted the first).** Compiling a room against the full scene counted its lights twice, so every program was built for the wrong number of lights and never used; it is now compiled against a stand-in scene without lights. And at the "high" setting the picture goes into an off-screen buffer first, which needs different programs; the warm-up now compiles for that.
+- **Room pictures were decoded on the main thread** the first time they were drawn. The surface photos now decode off it (`ImageBitmapLoader`, `rooms/surfaces.ts`), the people's sheets decode before use (`clerk.ts`), and both are fetched and decoded when the page is idle after loading (`WarmUp` in `World3D.tsx`), which also compiles everything in the stadium not yet drawn.
+- **Shader error checking is off in production** (`checkShaderErrors`): it made the browser wait for each shader.
+- **Even frame pacing on slow machines** (`HALF_RATE` in `FrameGovernor.tsx`): the screen's rate is measured from the frame gaps; when the full-rate frame rate stays under 80% of it, frames are held to half of it, an even 30 on a 60 Hz screen, instead of an uneven 35 to 45 that judders. It lets go once drawing is quick again. Tested by slowing the browser: 40 a second with gaps of 22 to 30 ms became 30 with gaps of about 33.
+- **No jump after a pause** (`stepOf` in `activity.ts`): coming out of a rest, the first frame used to count the whole pause (up to 0.1 s), so motion jumped forward as it started; it now counts as one ordinary frame, and steps are held under 50 ms, so a slow frame slows motion rather than skipping it. Used by the camera, the shared clock, the players, rain and fireworks.
+- Measured and left: flights to About and Projects still show one pause of 60 to 150 ms on this machine (first drawing of things only seen there). Flicker on the stands unchanged.

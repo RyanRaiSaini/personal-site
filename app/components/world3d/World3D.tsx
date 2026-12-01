@@ -3,7 +3,7 @@
 import { Environment, Lightformer, useProgress } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
 import { Suspense, useEffect } from "react";
-import { CustomToneMapping } from "three";
+import { CustomToneMapping, type Material, type Texture } from "three";
 import { useWorld } from "../../lib/store";
 import AtmosphereDriver from "./atmosphere/AtmosphereDriver";
 import { SKY_FILES, SKY_TURN } from "./atmosphere/daylight";
@@ -11,6 +11,9 @@ import Effects from "./atmosphere/Effects";
 // fills in three.js's custom tone mapping with the broadcast grade
 import "./atmosphere/grade";
 import Bowl, { stadium } from "./Bowl";
+import { preloadPeople } from "./rooms/clerk";
+import { preloadSurfaces } from "./rooms/surfaces";
+import { compileFor } from "./warm";
 import CameraRig from "./camera/CameraRig";
 import Intro from "./camera/Intro";
 import Fireworks from "./eggs/Fireworks";
@@ -46,6 +49,63 @@ function DevTools() {
     w.__scene = scene;
     w.__gl = gl;
   }, [camera, scene, gl]);
+  return null;
+}
+
+// Once the stadium is up and the page is idle, compiles the shaders of
+// everything in it that has not been drawn yet (the goal smoke, the night
+// beams, what only some places show) and sends their pictures to the
+// graphics chip, one at a time. Otherwise each is prepared on the spot
+// the first time it appears, and the picture hitches (70 to 120 ms when
+// flying to some places, measured 2026-12-01).
+function WarmUp() {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
+  const ready = useWorld((s) => s.worldReady);
+  useEffect(() => {
+    if (!ready) return;
+    let stopped = false;
+    // when the browser has nothing else to do (Safari has no requestIdleCallback)
+    const idle = (fn: () => void) => {
+      if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(fn, { timeout: 4000 });
+      else setTimeout(fn, 1500);
+    };
+    const start = window.setTimeout(() => {
+      idle(() => {
+        if (stopped) return;
+        // the rooms' pictures too, fetched and decoded now rather than when
+        // a room is first opened (not on phones, which have no rooms)
+        if (useWorld.getState().quality !== "low") {
+          preloadSurfaces();
+          preloadPeople();
+        }
+        compileFor(gl, scene, camera, scene)
+          .then(() => {
+            // then the pictures, one per idle moment
+            const textures = new Set<Texture>();
+            scene.traverse((node) => {
+              const material = (node as { material?: Material | Material[] }).material;
+              for (const m of Array.isArray(material) ? material : material ? [material] : []) {
+                for (const value of Object.values(m)) if ((value as Texture)?.isTexture) textures.add(value as Texture);
+              }
+            });
+            const queue = [...textures];
+            const next = () => {
+              if (stopped || !queue.length) return;
+              gl.initTexture(queue.shift()!);
+              idle(next);
+            };
+            idle(next);
+          })
+          .catch(() => undefined);
+      });
+    }, 2500);
+    return () => {
+      stopped = true;
+      window.clearTimeout(start);
+    };
+  }, [ready, gl, scene, camera]);
   return null;
 }
 
@@ -139,6 +199,12 @@ export default function World3D() {
       dpr={lean ? LEAN_DPR : DPR[quality]}
       gl={{ antialias: true, powerPreference: "high-performance", toneMapping: CustomToneMapping }}
       camera={{ position: [0, ORBIT.height, ORBIT.radiusZ], fov: ORBIT.fov, near: 0.3, far: 2000 }}
+      // Checking each shader for errors makes the browser wait for the
+      // graphics driver to finish compiling it: entering a room froze for
+      // 2.5 s (2026-12-01). Only while developing.
+      onCreated={({ gl }) => {
+        gl.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
+      }}
       role="img"
       aria-label="A 3D football stadium. Each part of the ground is a section of this site; the same sections are in the menu."
     >
@@ -155,6 +221,7 @@ export default function World3D() {
       <Hotspots />
       <Effects />
       <Ready />
+      <WarmUp />
       <LoadWatcher />
       <DevTools />
     </Canvas>
