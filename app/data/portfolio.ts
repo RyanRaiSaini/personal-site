@@ -293,6 +293,50 @@ export const projects: Project[] = [
       },
     ],
   },
+  {
+    id: "ten-deep",
+    title: "Ten Deep",
+    kicker: "Personal project · Since November 2026",
+    summary: "A basketball draft-and-simulation game: build a ten-man rotation under a salary cap, then try to survive an 82-game season.",
+    description:
+      "Each pick spins a real NBA team-season, and the player takes one player from it at his real contract. The season is then simulated game by game, with injuries, a trade deadline and best-of-seven playoffs. Ten Deep runs in the browser and is being prepared for the App Store and Google Play.",
+    features: [
+      "Includes the roster of every NBA team in every season from 1957–58 to 2025–26, with real contracts.",
+      "Offers a multi-season Career mode with the draft lottery, free agency, player aging and trades of up to three players a side.",
+      "Provides daily challenges, live draft rooms for up to eight friends and head-to-head challenges.",
+      "Rewards each run with collectible player cards, with published odds and a collector level.",
+      "Is available in 11 languages, including right-to-left Arabic.",
+    ],
+    role: "I designed the game, its modes and its balance, and directed its development with Claude Code, an AI coding assistant, testing each change and deciding what shipped.",
+    stats: [
+      { value: "20,000+", label: "real player-seasons" },
+      { value: "11", label: "languages" },
+      { value: "700+", label: "automated tests" },
+    ],
+    technologies: ["TypeScript", "React Native", "Expo", "Zustand", "Python", "Vitest", "Playwright", "Upstash Redis", "Vercel"],
+    links: [
+      { label: "Play Ten Deep", href: "https://ten-deep.vercel.app" },
+      { label: "Code on GitHub", href: "https://github.com/RyanRaiSaini/Ten-Deep" },
+    ],
+    status: "shipped",
+    minute: "82'",
+    media: [
+      {
+        src: "/projects/ten-deep-cover.webp",
+        alt: "The Ten Deep icon, a basketball with the number 10 on an orange tile, beside the words “Ten Deep: draft ten deep, survive 82.”",
+        caption: "Ten Deep: draft ten deep, survive 82.",
+        width: 1024,
+        height: 500,
+      },
+      {
+        src: "/projects/ten-deep-screens.webp",
+        alt: "Three phone screens from the game: the draft, with a team-season spun and its players listed by rating and salary; the season, with a 27–24 record and a news feed; and the trade screen, with two rosters side by side and the trade finder.",
+        caption: "The draft, the 82-game season and the trade screen, on a phone.",
+        width: 1200,
+        height: 675,
+      },
+    ],
+  },
 ];
 
 // ------------------------------------------------------------------

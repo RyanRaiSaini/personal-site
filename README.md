@@ -69,7 +69,7 @@ app/
 │   │   └── spots.ts      # camera positions for every section
 │   ├── match/            # pieces of the flat match view
 │   └── resume/           # the résumé page
-├── api/                  # weather and GitHub contributions
+├── api/                  # weather, GitHub contributions, and the About text as JSON
 ├── lib/                  # sun position, clocks, sound, shared store
 ├── match/page.tsx        # the flat match view
 └── <section>/page.tsx    # one small page per section
