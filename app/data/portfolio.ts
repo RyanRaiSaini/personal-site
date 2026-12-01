@@ -170,7 +170,7 @@ export const gameAbout = {
   // A warm hello, not a résumé. The game shows the first line larger, as a greeting.
   story: [
     "Hi, I'm Ryan! Thanks so much for playing Ten Deep. 🏀",
-    "Basketball has been part of my life for as long as I can remember. Ten Deep is my love letter to the game: real players, real contracts, and a whole season to prove your team is the best.",
+    "Basketball has been part of my life for as long as I can remember, so I built the game I always wanted to play: real players, real contracts, and a whole season to prove your team is the best.",
     "In February 2026, Make-A-Wish made a dream come true and took me to NBA All-Star weekend. I went to Media Day, the Rising Stars game and the Celebrity Game, and I got to interview Kevin Durant, Shai Gilgeous-Alexander, Adam Silver and Magic Johnson. I'm still smiling about it.",
     "Now I give back as a member of STARboard, Make-A-Wish Canada's youth advisory board, helping more kids get their wishes.",
     "I hope you have as much fun playing Ten Deep as I had building it. Got an idea, or found a bug? I'd love to hear from you, so tap Email below. Enjoy the game!",
