@@ -42,7 +42,7 @@ This is Ryan Rai Saini's personal site: a portfolio set inside a 3D football sta
 - Positions are in metres. North is +X; the main stand is at -Z. Rooms are built far from the bowl, at the origins in `spots.ts`.
 - The dev server sometimes misses an edit to `app/globals.css` made by a script. If a new style does not show up, add a blank line to the file and save again.
 - A first visit opens on a start screen in the tunnel (`data-intro` on `<html>`: "start", then "play", then "done"; `app/lib/intro.ts`). While it shows, the camera holds still (`rig.holdStill`) and the picture rests like anywhere else.
-- Test switches (`?time=`, `?weather=`, `?roof=`, `?quality=`, `?nointro=1`, `?view=`) and the console helpers `__world`, `__look`, `__tune`, `__bake` and `__activity` are listed in WHERE-TO-EDIT.md, section 8.
+- Test switches (`?time=`, `?weather=`, `?roof=`, `?quality=`, `?ladder=off`, `?nointro=1`, `?view=`) and the console helpers `__world`, `__look`, `__tune`, `__bake` and `__activity` are listed in WHERE-TO-EDIT.md, section 8.
 - To judge a visual change, take the fixed set of pictures (`npm run shots -- http://localhost:3000 <folder>`) and look at them; to judge a speed change, use `npm run measure`. Both drive the Chrome already installed, with no window, and use the laptop's own graphics chip.
 
 ## Before pushing

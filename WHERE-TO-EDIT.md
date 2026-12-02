@@ -164,7 +164,7 @@ The stands, roof and seats are a model built in Blender. Its shape is changed in
 | How one seat is shaped | `build_seat` | `blender/stadium/seats.py` |
 | What each surface looks like (colour, shine, which photographed texture) | `LOOKS`, `SURFACES` | `app/components/world3d/stadium/materials.ts` |
 | Seat colour | `SEAT_COLOR` | `app/components/world3d/stadium/materials.ts` |
-| How near the camera must be for the detailed seat | `DETAIL_DISTANCE` | `app/components/world3d/stadium/Seats.tsx` |
+| How near a block of seats must look for the detailed seat and its taken seats (far off, taken seats are left out: the fans cover them), and for its taken seats to be the detailed seat too. Judged by size on screen (`lens.ts`) | `DETAIL_DISTANCE`, `TAKEN_DETAIL_DISTANCE` | `app/components/world3d/stadium/Seats.tsx` |
 | The GitHub scoreboard under the main stand's second tier (its size, colours, layout) | `WIDTH`, `LEVELS`, `paint` | `app/components/world3d/stadium/GithubBoard.tsx` |
 | The scoreboard's words, and how many recent weeks it and the GitHub panel show | `githubText.board`, `githubText.recentWeeks` | `app/data/portfolio.ts` |
 | How deep the shade under the roof is | `bake` | `app/components/world3d/stadium/bakedLight.ts` |
@@ -307,7 +307,8 @@ There are no audio files. Everything is generated in the browser, and it is sile
 | How soft the crowd goes behind the camera's subject in a close shot (0 sharp, 1 the full long-lens look) | `SOFTEN` | `app/components/world3d/stadium/Crowd.tsx` |
 | How good should the 3D be on this device? | Guessed from the device (three levels; how sharp each draws is `DPR` in `World3D.tsx`). Then, while moving, the pictures drawn each second are counted against the screen's own rate; a machine that falls behind steps down a ladder: a smaller picture (on a sharp screen, 2 dots per page pixel, then 1.5, then 1; never fewer), then an even half of the screen's rate (a third on a 120 Hz screen), then the quality level. Every so often it tries one rung up. | `app/lib/quality.ts`, `LADDER` and `PROBE` in `app/components/world3d/FrameGovernor.tsx` |
 | Smooth motion: what counts as keeping up (`keepsUp`) and as falling behind (`fallsBehind`, 0.88: 49 a second on a 60 Hz screen judders, so it steps down to an even 30); the slowest rate aimed for (`lowestRate`) | `LADDER` | `app/components/world3d/FrameGovernor.tsx` |
-| How the crowd is simplified as fans get smaller on screen (solid patches far off, people near). Judged by size on screen, so a long lens (About) still shows people; tuned in the view round the stadium | `REFERENCE`, the shader's `seen` and `vFar` | `app/components/world3d/stadium/Crowd.tsx` |
+| How the crowd is simplified as fans get smaller on screen (solid patches far off, people near). Judged by size on screen, so a long lens (About) still shows people; tuned in the view round the stadium | `REFERENCE` in `lens.ts`; the shader's `seen` and `vFar` in `Crowd.tsx` | `app/components/world3d/stadium/` |
+| How the crowd is lit: worked out at the corners of each fan's card (`CORNER_LIGHT`), with the sky's light as nine numbers taken from the sky picture once (`skyLight.ts`) | `CORNER_LIGHT`, `ROUGHNESS`; `skyHarmonics` | `app/components/world3d/stadium/Crowd.tsx`, `stadium/skyLight.ts` |
 | How closely the view follows a drag (higher is closer) | `rig.dragging ? 12` | `app/components/world3d/camera/CameraRig.tsx` |
 | How far time moves on each frame (after a pause, one ordinary frame; never more than 50 ms) | `stepOf` | `app/components/world3d/activity.ts` |
 | Shaders and pictures got ready before they are needed: the stadium's when idle after loading, a room's behind the curtain before it is shown | `WarmUp`; `Warmed`; `compileFor`; `WARM_MAX` (longest the curtain waits) | `world3d/World3D.tsx`, `world3d/rooms/Rooms.tsx`, `world3d/warm.ts`, `world/WorldShell.tsx` |
@@ -332,6 +333,7 @@ Add these to the address to see a particular look without waiting for it:
 | `/?weather=snow&roof=open` | Snow falling through the open roof (`clear`, `cloudy`, `overcast`, `fog`, `rain`, `snow`, `storm`) |
 | `/?roof=closed` | Roof closed (dark theme) |
 | `/?quality=low` | The lightest 3D (also `medium`, `high`); it also holds the picture size, switching off dynamic resolution, so test pictures and measurements stay comparable |
+| `/?ladder=off` | The frame governor never steps down (no smaller picture, no half rate, no lower quality): for measuring what a machine can do; `__activity.drawRate` then shows its pictures a second |
 | `/?nointro=1` | Skip the start screen and the walk-out |
 | `/?view=tour` or `/?view=match` | Force the 3D tour or the flat match view |
 

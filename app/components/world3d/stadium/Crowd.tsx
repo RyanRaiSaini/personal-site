@@ -2,12 +2,14 @@
 
 import { useFrame } from "@react-three/fiber";
 import { use, useEffect, useMemo } from "react";
-import { Color, DoubleSide, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, NoColorSpace, PlaneGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector4, type Texture } from "three";
+import { Color, DoubleSide, InstancedBufferAttribute, InstancedMesh, Matrix3, Matrix4, MeshStandardMaterial, NoColorSpace, PlaneGeometry, SRGBColorSpace, TextureLoader, Vector3, Vector4, type Texture } from "three";
 import { useWorld } from "../../../lib/store";
 import { stir } from "../activity";
 import { atmo } from "../atmosphere/state";
 import { rig } from "../camera/CameraRig";
 import { withBakedLight } from "./bakedLight";
+import { lensOf } from "./lens";
+import { skyHarmonics, skyTurn } from "./skyLight";
 import { isTaken, seatHash as hash } from "./crowdPlan";
 import { loadSeatData } from "./seatData";
 
@@ -90,21 +92,15 @@ const WOMEN = 0.4;
 // shot, 0 (sharp) to 1 (the full long-lens look)
 const SOFTEN = 0;
 // How the crowd is simplified with distance is judged by how big each fan
-// looks in the picture, not by how far off he is: through the long lens of
-// About, fans 60 m away fill forty pixels and must be drawn as people, while
-// in the wide view round the stadium the same fans are a few pixels and are
-// drawn as patches of colour (they flicker otherwise). REFERENCE is the
-// view the distances below were tuned in: a picture 800 pixels tall through
-// the 48° lens of the view round the stadium (spots.ts, ORBIT), where a
-// fan's size on screen is REFERENCE / distance. (Until 2026-12-01 it went by
-// distance alone, and About's stands came out as a mosaic of flat blocks.)
-const REFERENCE = 400 / Math.tan((24 * Math.PI) / 180);
+// looks in the picture, not by how far off he is (lens.ts).
+
+// how rough the fans' clothes and skin are (the gloss of the light on them)
+const ROUGHNESS = 0.85;
 
 // how much of his cell each person fills, [left, right, top] as shares of
 // it (written by scripts/pack-crowd.mjs): each fan's card is cut to that,
 // because the empty corners cost as much to draw as the person
 type Box = [number, number, number];
-const bufferSize = new Vector2();
 
 let sheets: Promise<{ colour: Texture; mask: Texture; backColour: Texture; backMask: Texture; boxes: Box[]; tones: number[] }> | null = null;
 export function loadSheets() {
@@ -135,6 +131,80 @@ export function loadSheets() {
   return sheets;
 }
 
+// The light on each fan, worked out at the corners of his card (see the
+// vertex shader in Crowd below)
+const CORNER_LIGHT = `#define CROWD_ALPHA ${(ROUGHNESS * ROUGHNESS).toFixed(4)}
+#define CROWD_ROUGHNESS ${ROUGHNESS.toFixed(4)}
+uniform sampler2D dfgLUT;
+varying vec2 vDfg;
+// ---- the light reaching each fan, worked out at the corners of his card ----
+uniform vec3 uSkySH[ 9 ];
+uniform mat3 uSkyTurn;
+uniform float uSkyStrength;
+uniform float uSunShade;
+uniform float uSunThrough;
+uniform vec3 ambientLightColor;
+#if NUM_DIR_LIGHTS > 0
+  struct DirectionalLight { vec3 direction; vec3 color; };
+  uniform DirectionalLight directionalLights[ NUM_DIR_LIGHTS ];
+#endif
+#if NUM_POINT_LIGHTS > 0
+  struct PointLight { vec3 position; vec3 color; float distance; float decay; };
+  uniform PointLight pointLights[ NUM_POINT_LIGHTS ];
+#endif
+#if NUM_SPOT_LIGHTS > 0
+  struct SpotLight { vec3 position; vec3 direction; vec3 color; float distance; float decay; float coneCos; float penumbraCos; };
+  uniform SpotLight spotLights[ NUM_SPOT_LIGHTS ];
+#endif
+#if NUM_HEMI_LIGHTS > 0
+  struct HemisphereLight { vec3 direction; vec3 skyColor; vec3 groundColor; };
+  uniform HemisphereLight hemisphereLights[ NUM_HEMI_LIGHTS ];
+#endif
+varying vec3 vDirect;
+varying vec3 vDirectSheen;
+varying vec3 vSkyFill;
+varying vec3 vSkyLight;
+varying vec3 vSkySheen;
+// three.js's own sums (lights_pars_begin, lights_physical_pars_fragment),
+// for a surface as rough as a fan's
+vec3 crowdSky( vec3 n ) {
+  float x = n.x, y = n.y, z = n.z;
+  vec3 r = uSkySH[ 0 ] * 0.886227;
+  r += uSkySH[ 1 ] * 2.0 * 0.511664 * y;
+  r += uSkySH[ 2 ] * 2.0 * 0.511664 * z;
+  r += uSkySH[ 3 ] * 2.0 * 0.511664 * x;
+  r += uSkySH[ 4 ] * 2.0 * 0.429043 * x * y;
+  r += uSkySH[ 5 ] * 2.0 * 0.429043 * y * z;
+  r += uSkySH[ 6 ] * ( 0.743125 * z * z - 0.247708 );
+  r += uSkySH[ 7 ] * 2.0 * 0.429043 * x * z;
+  r += uSkySH[ 8 ] * 0.429043 * ( x * x - y * y );
+  return r;
+}
+float crowdFalloff( float d, float cutoff, float decay ) {
+  float f = 1.0 / max( pow( d, decay ), 0.01 );
+  if ( cutoff > 0.0 ) f *= pow2( saturate( 1.0 - pow4( d / cutoff ) ) );
+  return f;
+}
+void crowdLight( vec3 L, vec3 colour, vec3 n, vec3 v, inout vec3 diffuse, inout vec3 sheen ) {
+  float dotNL = saturate( dot( n, L ) );
+  vec3 irradiance = dotNL * colour;
+  vec3 h = normalize( L + v );
+  float dotVH = saturate( dot( v, h ) );
+  float dotNH = saturate( dot( n, h ) );
+  float dotNV = saturate( dot( n, v ) );
+  // Schlick's Fresnel for a plain surface (0.04 head on, 1 at a graze)
+  float F = 0.04 + 0.96 * pow( 1.0 - dotVH, 5.0 );
+  // the gloss (GGX), at the crowd's roughness
+  float a2 = pow2( CROWD_ALPHA );
+  float gv = dotNL * sqrt( a2 + ( 1.0 - a2 ) * pow2( dotNV ) );
+  float gl = dotNV * sqrt( a2 + ( 1.0 - a2 ) * pow2( dotNL ) );
+  float V = 0.5 / max( gv + gl, 1e-6 );
+  float D = RECIPROCAL_PI * a2 / pow2( pow2( dotNH ) * ( a2 - 1.0 ) + 1.0 );
+  sheen += irradiance * F * V * D;
+  diffuse += irradiance * ( 1.0 - F );
+}
+`;
+
 export default function Crowd() {
   const data = use(loadSeatData());
   const pictures = use(loadSheets());
@@ -152,15 +222,28 @@ export default function Crowd() {
     const shape = new PlaneGeometry(WIDTH, HEIGHT);
     shape.translate(0, LIFT + HEIGHT / 2, FORWARD);
 
-    const material = new MeshStandardMaterial({ map: pictures.colour, roughness: 0.85, side: DoubleSide, alphaTest: 0.4, alphaToCoverage: true });
+    const material = new MeshStandardMaterial({ map: pictures.colour, roughness: ROUGHNESS, side: DoubleSide, alphaTest: 0.4, alphaToCoverage: true });
     material.name = "Crowd";
-    const uniforms = { uJump: { value: 0 }, uTime: { value: 0 }, uFocus: { value: 60 }, uSoft: { value: 0 }, uLens: { value: 1 } };
+    const uniforms = {
+      uJump: { value: 0 },
+      uTime: { value: 0 },
+      uFocus: { value: 60 },
+      uSoft: { value: 0 },
+      uLens: { value: 1 },
+      // the sky's light as nine numbers, its turn and its strength (skyLight.ts)
+      uSkySH: { value: Array.from({ length: 9 }, () => new Vector3()) },
+      uSkyTurn: { value: new Matrix3() },
+      uSkyStrength: { value: 0 },
+    };
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uJump = uniforms.uJump;
       shader.uniforms.uTime = uniforms.uTime;
       shader.uniforms.uFocus = uniforms.uFocus;
       shader.uniforms.uSoft = uniforms.uSoft;
       shader.uniforms.uLens = uniforms.uLens;
+      shader.uniforms.uSkySH = uniforms.uSkySH;
+      shader.uniforms.uSkyTurn = uniforms.uSkyTurn;
+      shader.uniforms.uSkyStrength = uniforms.uSkyStrength;
       shader.uniforms.uMask = { value: pictures.mask };
       shader.uniforms.uBackMap = { value: pictures.backColour };
       shader.uniforms.uBackMask = { value: pictures.backMask };
@@ -168,7 +251,7 @@ export default function Crowd() {
       shader.uniforms.uBox = { value: pictures.boxes.map(([left, right, top], c) => new Vector4(left, right, top, pictures.tones[c] ?? 0)) };
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", `#include <common>\nattribute vec3 aShirt;\nattribute vec3 aFan;\nuniform float uJump;\nuniform float uTime;\nuniform float uFocus;\nuniform float uSoft;\nuniform float uLens;\nvarying float vBlur;
-varying float vFar;\nvarying float vHaze;\nvarying float vMirror;\nvarying vec2 vBackUv;\nuniform vec4 uBox[ ${CELLS} ];\nvarying vec3 vShirt;\nvarying vec3 vSkin;\nvarying vec3 vLegs;\nvarying vec3 vHair;`)
+varying float vFar;\nvarying float vHaze;\nvarying float vMirror;\nvarying vec2 vBackUv;\nuniform vec4 uBox[ ${CELLS} ];\nvarying vec3 vShirt;\nvarying vec3 vSkin;\nvarying vec3 vLegs;\nvarying vec3 vHair;\n${CORNER_LIGHT}`)
         .replace(
           "#include <begin_vertex>",
           `#include <begin_vertex>
@@ -185,7 +268,7 @@ varying float vFar;\nvarying float vHaze;\nvarying float vMirror;\nvarying vec2 
           // and the blue seat behind, which flickers (it did, 2026-11-24)
           vec3 seatAt = ( modelMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ) ).xyz;
           // how far off he looks: the distance at which he would be this big
-          // in the reference view (REFERENCE above). Through a long lens, or
+          // in the reference view (REFERENCE in lens.ts). Through a long lens, or
           // in a sharper picture, fans look nearer than they are.
           float seen = distance( seatAt, cameraPosition ) / uLens;
           float near = 1.0 - smoothstep( 12.0, 30.0, seen );
@@ -210,7 +293,63 @@ varying float vFar;\nvarying float vHaze;\nvarying float vMirror;\nvarying vec2 
           // (by how far off he looks; the haze, by how far off he is)
           vFar = smoothstep( 28.0, 95.0, -mvPosition.z / uLens );
           vHaze = smoothstep( 28.0, 95.0, -mvPosition.z );
-          vBlur = uSoft * clamp( abs( -mvPosition.z - uFocus ) / max( uFocus, 1.0 ) * 0.9, 0.0, 1.5 );`,
+          vBlur = uSoft * clamp( abs( -mvPosition.z - uFocus ) / max( uFocus, 1.0 ) * 0.9, 0.0, 1.5 );
+          // The light reaching this fan: the sun (in the roof's shade where
+          // Blender found it), the floodlights, the sky's fill light and the
+          // sky itself (skyLight.ts). Worked out here, at the four corners of
+          // his card, not for every dot of it: a card is flat and every light
+          // is far away, so the result is the same, and each dot is then only
+          // his picture and his colours. (On a laptop's built-in graphics the
+          // whole crowd's lighting, done for every dot, took about 2 ms of an
+          // 18 ms picture: 2026-12-01.)
+          {
+            vec3 n = normalize( transformedNormal );
+            // the side of the card lit is the one three.js would light: the
+            // side facing the camera, turned round for a fan drawn mirrored
+            // (decided at the card's centre, so its four corners agree)
+            vec3 centreView = ( viewMatrix * vec4( seatAt, 1.0 ) ).xyz;
+            bool towardCamera = dot( n, - centreView ) > 0.0;
+            n *= ( towardCamera != ( vMirror < 0.0 ) ) ? 1.0 : - 1.0;
+            vec3 p = mvPosition.xyz;
+            vec3 v = normalize( - p );
+            // three.js's table of how much light a rough surface reflects at
+            // this angle (the "dfg" its sky lighting and gloss need)
+            vDfg = textureLod( dfgLUT, vec2( CROWD_ROUGHNESS, saturate( dot( n, v ) ) ), 0.0 ).rg;
+            vec3 diffuse = vec3( 0.0 );
+            vec3 sheen = vec3( 0.0 );
+            #if NUM_DIR_LIGHTS > 0
+              for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
+                crowdLight( directionalLights[ i ].direction, directionalLights[ i ].color * mix( 1.0, aBake.z, uSunShade ) * uSunThrough, n, v, diffuse, sheen );
+              }
+            #endif
+            #if NUM_SPOT_LIGHTS > 0
+              for ( int i = 0; i < NUM_SPOT_LIGHTS; i ++ ) {
+                vec3 toLight = spotLights[ i ].position - p;
+                float d = length( toLight );
+                vec3 L = toLight / d;
+                float cone = smoothstep( spotLights[ i ].coneCos, spotLights[ i ].penumbraCos, dot( L, spotLights[ i ].direction ) );
+                crowdLight( L, spotLights[ i ].color * cone * crowdFalloff( d, spotLights[ i ].distance, spotLights[ i ].decay ), n, v, diffuse, sheen );
+              }
+            #endif
+            #if NUM_POINT_LIGHTS > 0
+              for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {
+                vec3 toLight = pointLights[ i ].position - p;
+                float d = length( toLight );
+                crowdLight( toLight / d, pointLights[ i ].color * crowdFalloff( d, pointLights[ i ].distance, pointLights[ i ].decay ), n, v, diffuse, sheen );
+              }
+            #endif
+            vec3 fill = ambientLightColor;
+            #if NUM_HEMI_LIGHTS > 0
+              for ( int i = 0; i < NUM_HEMI_LIGHTS; i ++ ) {
+                fill += mix( hemisphereLights[ i ].groundColor, hemisphereLights[ i ].skyColor, 0.5 * dot( n, hemisphereLights[ i ].direction ) + 0.5 );
+              }
+            #endif
+            vDirect = diffuse;
+            vDirectSheen = sheen;
+            vSkyFill = fill;
+            vSkyLight = crowdSky( uSkyTurn * inverseTransformDirection( n, viewMatrix ) ) * uSkyStrength;
+            vSkySheen = crowdSky( uSkyTurn * inverseTransformDirection( reflect( - v, n ), viewMatrix ) ) * ( uSkyStrength * RECIPROCAL_PI );
+          }`,
         )
         .replace(
           "#include <uv_vertex>",
@@ -239,7 +378,7 @@ varying float vFar;\nvarying float vHaze;\nvarying float vMirror;\nvarying vec2 
           float h = fract( aFan.z * 29.3 ) * ( 1.0 - 0.6 * aFan.y );
           vHair = h < 0.42 ? vec3( 0.022, 0.018, 0.015 ) : h < 0.66 ? vec3( 0.07, 0.042, 0.025 ) : h < 0.8 ? vec3( 0.17, 0.1, 0.05 ) : h < 0.9 ? vec3( 0.42, 0.3, 0.15 ) : vec3( 0.36, 0.35, 0.34 );`,
         );
-      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vBlur;\nvarying float vFar;\nvarying float vHaze;\nvarying float vMirror;\nvarying vec2 vBackUv;\nuniform sampler2D uMask;\nuniform sampler2D uBackMap;\nuniform sampler2D uBackMask;\nvarying vec3 vShirt;\nvarying vec3 vSkin;\nvarying vec3 vLegs;\nvarying vec3 vHair;").replace(
+      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\n#undef USE_ENVMAP\nvarying vec2 vDfg;\nvarying vec3 vDirect;\nvarying vec3 vDirectSheen;\nvarying vec3 vSkyFill;\nvarying vec3 vSkyLight;\nvarying vec3 vSkySheen;\nvarying float vBlur;\nvarying float vFar;\nvarying float vHaze;\nvarying float vMirror;\nvarying vec2 vBackUv;\nuniform sampler2D uMask;\nuniform sampler2D uBackMap;\nuniform sampler2D uBackMask;\nvarying vec3 vShirt;\nvarying vec3 vSkin;\nvarying vec3 vLegs;\nvarying vec3 vHair;").replace(
         "#include <map_fragment>",
         `// which side of him the camera sees: his front, or his back
         bool fromBehind = gl_FrontFacing == ( vMirror < 0.0 );
@@ -277,11 +416,35 @@ varying float vFar;\nvarying float vHaze;\nvarying float vMirror;\nvarying vec2 
         // the fan wastes away. The outline is made bolder to match, by how
         // many sizes down the copy is (after Ben Golus's alpha-to-coverage
         // article; Castaño, "Computing alpha mipmaps")
-        vec2 texels = vMapUv * vec2( textureSize( map, 0 ) );
-        float level = max( 0.0, 0.5 * log2( max( max( dot( dFdx( texels ), dFdx( texels ) ), dot( dFdy( texels ), dFdy( texels ) ) ), 1e-8 ) ) );
-        float outline = fromBehind ? texture2D( uBackMap, vBackUv ).a * ( 1.0 + 0.25 * max( level - 1.0, 0.0 ) ) : texture2D( map, vMapUv ).a * ( 1.0 + 0.25 * level );
+        vec2 alongX = dFdx( vMapUv );
+        vec2 alongY = dFdy( vMapUv );
+        vec2 size = vec2( textureSize( map, 0 ) );
+        float level = max( 0.0, 0.5 * log2( max( max( dot( alongX * size, alongX * size ), dot( alongY * size, alongY * size ) ), 1e-8 ) ) );
+        vec2 backX = dFdx( vBackUv );
+        vec2 backY = dFdy( vBackUv );
+        // (a fan drawn as a solid patch needs no outline: not read at all)
+        float outline = 1.0;
+        if ( solid < 0.999 ) outline = fromBehind ? textureGrad( uBackMap, vBackUv, backX, backY ).a * ( 1.0 + 0.25 * max( level - 1.0, 0.0 ) ) : textureGrad( map, vMapUv, alongX, alongY ).a * ( 1.0 + 0.25 * level );
         diffuseColor.a *= mix( outline, 1.0, solid );`,
       ).replace(
+        "#include <lights_fragment_begin>",
+        `        // The light was worked out at the corners of the card (the vertex
+        // shader above); here it only meets his picture, by three.js's own
+        // rules for the light from the sky (lights_fragment_end below)
+        vec4 bakeData = vBake;
+        vec3 geometryPosition = - vViewPosition;
+        vec3 geometryNormal = normal;
+        vec3 geometryViewDir = ( isOrthographic ) ? vec3( 0, 0, 1 ) : normalize( vViewPosition );
+        vec3 geometryClearcoatNormal = vec3( 0.0 );
+        material.dfg = vDfg;
+        material.multiScatteringCompensation = 1.0 + material.specularColorBlended * ( 1.0 / ( material.dfg.x + material.dfg.y ) - 1.0 );
+        reflectedLight.directDiffuse += vDirect * BRDF_Lambert( material.diffuseContribution );
+        reflectedLight.directSpecular += vDirectSheen * material.multiScatteringCompensation;
+        vec3 irradiance = vSkyFill;
+        vec3 iblIrradiance = vSkyLight;
+        vec3 radiance = vSkySheen;
+        vec3 clearcoatRadiance = vec3( 0.0 );`,
+      ).replace("#include <lights_fragment_maps>", "").replace(
         "#include <aomap_fragment>",
         // no sheen of reflected sky on the hair: on a flat picture it is a
         // grey haze, brighter than dark hair, and turned every dark head of
@@ -291,7 +454,7 @@ varying float vFar;\nvarying float vHaze;\nvarying float vMirror;\nvarying vec2 
         reflectedLight.directSpecular *= 1.0 - hair;`,
       );
     };
-    material.customProgramCacheKey = () => "crowd-v16";
+    material.customProgramCacheKey = () => "crowd-v19";
     withBakedLight(material, "seat");
 
     const n = seated.length;
@@ -341,6 +504,11 @@ varying float vFar;\nvarying float vHaze;\nvarying float vMirror;\nvarying vec2 
     // the crowd fills the whole bowl, so it is never all out of view
     mesh.frustumCulled = false;
     mesh.matrixAutoUpdate = false;
+    // Drawn before the rest of the stadium: the graphics chip then skips
+    // whatever lies behind a fan (the seats, the steps) instead of drawing
+    // it and painting the fan over it. Measured on a laptop's built-in
+    // graphics, 3 ms of a 30 ms picture (2026-12-01).
+    mesh.renderOrder = -1;
     return { mesh, material, uniforms };
   }, [data, pictures]);
 
@@ -354,10 +522,14 @@ varying float vFar;\nvarying float vHaze;\nvarying float vMirror;\nvarying vec2 
   );
 
   // A goal: everybody up, for a few seconds, then back down
-  useFrame(({ gl, camera }) => {
-    // how much bigger fans look than in the reference view: the picture's
-    // height in pixels and the lens (projectionMatrix[5] is 1 / tan(fov / 2))
-    uniforms.uLens.value = (0.5 * gl.getDrawingBufferSize(bufferSize).y * camera.projectionMatrix.elements[5]) / REFERENCE;
+  useFrame(({ gl, camera, scene }) => {
+    // the sky's light (skyLight.ts): its nine numbers, worked out once per sky picture
+    const sky = skyHarmonics(scene.environment);
+    if (sky && uniforms.uSkySH.value !== sky) uniforms.uSkySH.value = sky;
+    uniforms.uSkyStrength.value = sky ? scene.environmentIntensity : 0;
+    skyTurn(scene, uniforms.uSkyTurn.value);
+    // how much bigger fans look than in the reference view (lens.ts)
+    uniforms.uLens.value = lensOf(gl, camera);
     const since = (performance.now() - useWorld.getState().cheerAt) / 1000;
     const jump = since >= 0 && since < CHEER_SECONDS ? Math.min(1, since * 4) * Math.min(1, (CHEER_SECONDS - since) * 1.5) : 0;
     uniforms.uJump.value = jump;

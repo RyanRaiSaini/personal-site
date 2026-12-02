@@ -151,6 +151,9 @@ export default function FrameGovernor() {
     // the address sets the quality (?quality=, for the test pictures and
     // measurements): the picture's size holds still
     const fixedSize = new URLSearchParams(window.location.search).has("quality");
+    // ?ladder=off: never steps at all, only counts (for measuring what a
+    // machine can do at the top rung)
+    const ladderOff = new URLSearchParams(window.location.search).get("ladder") === "off";
 
     // the screen's rate: gaps after frames on which nothing was drawn. The
     // first few frames are left undrawn to measure it (the page is still
@@ -222,6 +225,7 @@ export default function FrameGovernor() {
       fullDrawn = 0;
       drawing.ms = 0;
       activity.drawRate = Math.round(rate);
+      if (ladderOff) return;
 
       if (rate < aim * LADDER.fallsBehind) {
         // falling behind. If this was a try one rung up, go back and wait

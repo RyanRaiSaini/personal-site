@@ -493,3 +493,45 @@ Measured on this laptop (Intel Iris Xe, 1280 x 720 in the test browser):
 - A note on the room freezes logged above: they depend on whether the browser has compiled these shaders before. In a fresh browser the first room's longest pause is about 1.2 s, before this change and after (measured side by side); with the browser's shader store warm it is 0.25 to 0.8 s. Either way it happens behind the curtain.
 - From the research, not done yet: distance-field outlines for the crowd (stay crisp however close the lens), compressed GPU textures (KTX2, less memory and quicker to load), and a cheap blur on the far stands during close shots, as broadcast lenses do.
 - Sources: Bruno Simon's folio-2025 (`Viewport.js`, `Rendering.js`, `Ticker.js`); Henry Heffernan's portfolio-website; R3F's scaling-performance notes and drei's `PerformanceMonitor`; MDN's WebGL best practices; the three.js forum on fractional pixel ratios; Android's frame-pacing guide; Golus and Castaño on alpha-tested mipmaps; react-postprocessing on antialiasing; Codrops case studies (HAOQI on one drawing loop for page and 3D).
+
+### The view round the stadium at 60 on a laptop's built-in graphics (2026-12-01)
+
+Ryan asked to keep going until the view round the stadium runs at 60 on his laptop (Intel Iris Xe; its screen is 1920 x 1080 at 125%, so 1.25 dots per page pixel). Before this, it held an even 30 there.
+
+How it was measured. The first method, drawing the picture and waiting for the graphics chip to finish, gave numbers that could not be trusted on this machine: the same unchanged picture read 7 ms one moment and 17 the next. It was replaced by the graphics chip's own clock (timer queries), each change alternated with "as built" three times, and then by counting real frames with the frame governor held at its top rung (`?ladder=off`, a new test switch).
+
+Where the time went, at 1 dot per page pixel (1536 x 864), about 18 ms on the graphics chip:
+
+| | ms |
+|---|---|
+| filling the picture with 4x edge smoothing, everything else flat | about 12.5 |
+| the crowd's shading | 2.6 |
+| the pitch, boards and players' shading | 1.6 |
+| the shadow pass (the players, ball and goals) | 1.1 to 1.8 |
+| the stadium shell's shading | 1.0 |
+| the two floodlights, on every lit surface | 1.2 |
+
+What changed:
+- **The crowd is drawn before the rest of the stadium** (`renderOrder` in `stadium/Crowd.tsx`): the graphics chip then skips the seats and steps behind each fan instead of drawing them and painting the fan over them. 1.2 ms.
+- **Seats behind fans** (`stadium/Seats.tsx`): 95% of seats have a fan in front of them. Where a block of seats looks far off, the taken seats are no longer drawn; where it looks near (by its size in the picture, `lens.ts`), they are, because their backs hide the legs of the row behind (left out, the close shots showed legs on bare steps). Very near they are the detailed seat; a little further, the plain block (as the detailed seat, the seats just below the camera in the view round the stadium cost 1.4 ms). About 3 ms in all.
+- **The crowd's lighting is worked out at the corners of each fan's card** rather than for every dot (`CORNER_LIGHT` in `stadium/Crowd.tsx`), by three.js's own formulas: a card is flat and every light is far away, so the result is the same. And the light from the sky reaches the crowd as nine numbers worked out once from the sky picture (`stadium/skyLight.ts`, spherical harmonics) instead of four look-ups of the picture for every dot. The crowd's shading went from 2.6 ms to under the cost of an unlit picture. Compared picture by picture, by day each stand is within 3% of its old brightness (the nine numbers against the picture), at night within 0.3%.
+- **Distant fans drawn as solid patches no longer read their outline** (a second look-up of the picture they do not need).
+
+Measured and left as they were:
+- The 4x edge smoothing costs 8 ms at full size, but without it the flicker on the stands doubles or triples (0.02% to 0.06% at 8 cm, 0.07% to 0.13% at 20 cm).
+- The floodlights cost 1.2 ms but light the pitch 16% brighter even on a clear day (much more with the roof closed or under cloud).
+- The shadow pass costs about the same whatever casts the shadows: switching to a second drawing target and back seems to be the cost on this chip.
+- The 233 small pitch-side parts looked like 14 ms with the first method; with the graphics chip's clock, about nothing.
+
+Result, real frames with the pointer moving:
+
+| view round the stadium | before | after |
+|---|---|---|
+| at 1 dot per page pixel | 53 a second | 59 to 60 |
+| at 1.25 (this laptop's full sharpness) | 38.6 | about 45 |
+| `npm run measure` (1280 x 720), by day / at night | 33.0 / 30.1 | 60.3 / 60.1 |
+| walk-through, home screen | an even 30 (gaps 33 ms) | 60 (gaps 16.6 ms) |
+
+Triangles drawn in the view round the stadium: 1.03 million before, 590,000 after.
+
+On Ryan's screen the frame governor tries the full 1.25 first, sees it cannot keep up and settles at 1 dot per page pixel, at a steady 60. Flicker on the stands unchanged (0.02% / 0.07%).
