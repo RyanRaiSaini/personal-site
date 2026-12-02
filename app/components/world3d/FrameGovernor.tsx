@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { useWorld } from "../../lib/store";
 import { activity, type Pace } from "./activity";
 import { rig } from "./camera/CameraRig";
+import { sceneOf } from "./spots";
 
 // ------------------------------------------------------------------
 // Decides how often the 3D picture is redrawn, so the stadium does not
@@ -61,10 +62,14 @@ const REST_AFTER = { home: 45_000, section: 15_000, reducedMotion: 4_000, start:
 //   keepsUp / fallsBehind  shares of the aimed-for rate: drawing at least
 //                          `keepsUp` of it is keeping up, under
 //                          `fallsBehind` is falling behind
+//   farBehind              under this share, one stretch is enough to step
+//                          down; otherwise two in a row
+//   hitch                  a gap between frames longer than this many of
+//                          the screen's frames counts as only that long
 //   lowestRate             never aim below this many pictures a second
 //   window                 ms of drawing at full rate judged at a time
 // (49 a second on a 60 Hz screen, which judders, is falling behind)
-const LADDER = { keepsUp: 0.95, fallsBehind: 0.88, lowestRate: 28, window: 2000 };
+const LADDER = { keepsUp: 0.95, fallsBehind: 0.88, farBehind: 0.7, hitch: 2.5, lowestRate: 28, window: 2000 };
 // ms before trying one rung up again: doubled after each failed try, and
 // never shortened again, so the rate changes less and less often (some
 // views cost more than others, and a try that works in one fails in the next)
@@ -169,6 +174,12 @@ export default function FrameGovernor() {
     let probeWait = PROBE.first;
     let probeAt = performance.now() + PROBE.first;
     let slowSpells = 0;
+    let behindSpells = 0;
+    // the picture size the ladder chose (null: the canvas's own). React
+    // drawing the canvas again (a new section, a resize) sets its size back
+    // to its own; the loop puts it back (it was lost on every cut to a room,
+    // 2026-12-02, and the stadium was drawn sharper than the governor knew)
+    let chosenDpr: number | null = null;
 
     // the stretch being judged: only unbroken drawing at full rate counts,
     // and not the first seconds, while the page is still loading
@@ -183,11 +194,15 @@ export default function FrameGovernor() {
       return rungsFor(screenRate(idleGaps), fixedSize ? [full] : sizesFor(full));
     };
 
-    const climb = (to: number, now: number) => {
+    const climb = (to: number, now: number, why: string) => {
       const rungs = ladder();
       const from = rungs[Math.min(rung, rungs.length - 1)];
       rung = Math.max(0, Math.min(rungs.length - 1, to));
       const next = rungs[rung];
+      chosenDpr = next.dpr;
+      // the governor's last few choices (for measuring: __activity.ladderLog)
+      activity.ladderLog.push(`${(now / 1000).toFixed(1)}s ${place} ${why}: rung ${rung} (${next.dpr} dots, every ${next.divisor})`);
+      if (activity.ladderLog.length > 24) activity.ladderLog.shift();
       activity.divisor = next.divisor;
       activity.halfRate = next.divisor > 1;
       if (next.dpr !== from.dpr) {
@@ -196,6 +211,27 @@ export default function FrameGovernor() {
         judgeAfter = now + 2500;
       } else judgeAfter = now + 300;
     };
+
+    // Each place keeps its own rung: the stadium and the rooms cost very
+    // different amounts to draw. (With one rung for both, a room let the
+    // picture climb to its sharpest, and back in the stadium it fell two
+    // rungs at once and stayed at half rate for up to a minute,
+    // 2026-12-01.) A place not yet visited starts at the top.
+    const places = new Map<string, { rung: number; probeWait: number; probeAt: number }>();
+    let place = sceneOf(useWorld.getState().section);
+    const unsubscribePlace = useWorld.subscribe((state) => {
+      const next = sceneOf(state.section);
+      if (next === place) return;
+      const now = performance.now();
+      places.set(place, { rung: probing ?? rung, probeWait, probeAt });
+      place = next;
+      const back = places.get(next) ?? { rung: 0, probeWait: PROBE.first, probeAt: now + PROBE.first };
+      probing = null;
+      behindSpells = 0;
+      probeWait = back.probeWait;
+      probeAt = Math.max(back.probeAt, now + PROBE.first);
+      climb(back.rung, now, "back to this place");
+    });
 
     const judge = (now: number) => {
       // pictures drawn since the last frame
@@ -210,7 +246,10 @@ export default function FrameGovernor() {
         return;
       }
       if (lastFull && now - lastFull < 250 && now > judgeAfter) {
-        fullTime += now - lastFull;
+        // a single long frame (a shader made ready, the page busy for a
+        // moment) counts as an ordinary late one: a machine that cannot keep
+        // up is late often, not once (LADDER.hitch)
+        fullTime += Math.min(now - lastFull, (LADDER.hitch * 1000) / screenRate(idleGaps));
         fullDrawn += drawn;
       }
       lastFull = now;
@@ -231,14 +270,19 @@ export default function FrameGovernor() {
         // falling behind. If this was a try one rung up, go back and wait
         // longer before the next try
         if (probing !== null) {
-          climb(probing, now);
+          climb(probing, now, `the try failed (${Math.round(rate)} a second)`);
           probing = null;
           probeWait = Math.min(PROBE.most, probeWait * 2);
           probeAt = now + probeWait;
           return;
         }
+        // one stretch behind is not enough, unless far behind: the next
+        // must be too (a place just shown is often slow for a moment)
+        behindSpells += 1;
+        if (behindSpells < 2 && rate >= aim * LADDER.farBehind) return;
+        behindSpells = 0;
         if (rung < rungs.length - 1) {
-          climb(rung + 1, now);
+          climb(rung + 1, now, `behind (${Math.round(rate)} a second)`);
           probeAt = now + probeWait;
           slowSpells = 0;
           return;
@@ -258,6 +302,7 @@ export default function FrameGovernor() {
         return;
       }
       slowSpells = 0;
+      behindSpells = 0;
       if (rate < aim * LADDER.keepsUp) return;
       // keeping up. A try one rung up has worked: stay, and try the next
       // after the same wait
@@ -275,7 +320,7 @@ export default function FrameGovernor() {
           return;
         }
         probing = rung;
-        climb(rung - 1, now);
+        climb(rung - 1, now, "a try one rung up");
       }
     };
 
@@ -294,6 +339,7 @@ export default function FrameGovernor() {
       // scene's own code, which may call `wake`, and with no frame booked
       // yet that started a second loop (and those, more: it hung the page)
       frame = requestAnimationFrame(loop);
+      if (chosenDpr !== null && Math.abs(get().viewport.dpr - chosenDpr) > 0.001) setDpr(chosenDpr);
       if (pace === "full") judge(now);
       else {
         lastFull = 0;
@@ -325,6 +371,8 @@ export default function FrameGovernor() {
     const unsubscribeQuality = useWorld.subscribe((state, before) => {
       if (state.quality !== before.quality || state.lean !== before.lean) {
         drawing.full = null;
+        chosenDpr = null;
+        places.clear();
         rung = 0;
         probing = null;
         probeWait = PROBE.first;
@@ -363,6 +411,7 @@ export default function FrameGovernor() {
       document.removeEventListener("visibilitychange", input);
       unsubscribe();
       unsubscribeQuality();
+      unsubscribePlace();
     };
   }, [get, gl, setDpr]);
 

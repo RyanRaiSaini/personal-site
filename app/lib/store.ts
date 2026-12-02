@@ -48,6 +48,9 @@ type State = {
   curtain: boolean;
   // A room is being made ready (its shaders compiled) behind the curtain
   warming: boolean;
+  // Where the view is about to cut to, while the curtain closes (so a room
+  // can start being built at once: rooms/Rooms.tsx)
+  upcoming: SectionId | null;
   // Narrow (phone-sized) screen: closer camera framings, bottom sheets
   narrow: boolean;
   // How far the view is pushed aside to make room for the open panel, in pixels
@@ -96,6 +99,7 @@ type State = {
   setSection: (section: SectionId, cut?: boolean) => void;
   setCurtain: (curtain: boolean) => void;
   setWarming: (warming: boolean) => void;
+  setUpcoming: (upcoming: SectionId | null) => void;
   setNarrow: (narrow: boolean) => void;
   setViewOffset: (x: number, y: number) => void;
   setNavigate: (navigate: (href: string) => void) => void;
@@ -125,6 +129,7 @@ export const useWorld = create<State>((set, get) => ({
   cuts: 0,
   curtain: false,
   warming: false,
+  upcoming: null,
   narrow: false,
   viewOffset: { x: 0, y: 0 },
   navigate: (href) => {
@@ -158,6 +163,7 @@ export const useWorld = create<State>((set, get) => ({
   setSection: (section, cut = false) => set({ section, cuts: get().cuts + (cut ? 1 : 0) }),
   setCurtain: (curtain) => set({ curtain }),
   setWarming: (warming) => set({ warming }),
+  setUpcoming: (upcoming) => set({ upcoming }),
   setNarrow: (narrow) => {
     if (get().narrow !== narrow) set({ narrow });
   },

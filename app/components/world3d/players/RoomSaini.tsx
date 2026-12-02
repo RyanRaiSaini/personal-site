@@ -3,7 +3,8 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import { atmo } from "../atmosphere/state";
-import type { SceneId } from "../spots";
+import { useWorld } from "../../../lib/store";
+import { sceneOf, type SceneId } from "../spots";
 import { KITS } from "./kits";
 import { playing, standing, type Layer } from "./moves";
 import Player, { type PlayerHandle } from "./Player";
@@ -30,6 +31,9 @@ export default function RoomSaini({ room }: { room: Exclude<SceneId, "bowl"> }) 
   const mark = MARKS[room];
 
   useFrame(() => {
+    // (a room stays built when the visitor leaves it, Rooms.tsx: no need to
+    // move him while nobody can see him)
+    if (sceneOf(useWorld.getState().section) !== room) return;
     player.current?.play(mark.doing(atmo.time));
   });
 

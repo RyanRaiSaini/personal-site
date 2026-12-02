@@ -163,27 +163,30 @@ export default function WorldShell() {
       store.setSection(targetId);
       return;
     }
-    // Into or out of a room: close the curtain, cut, open it again
+    // Into or out of a room: close the curtain, cut, open it again. The room
+    // starts being built while the curtain closes (store `upcoming`)
     store.setCurtain(true);
+    store.setUpcoming(targetId);
     let opening = 0;
-    let waited = 0;
+    let cutAt = 0;
     // open once the new place is ready: a room compiles its shaders behind
     // the curtain (rooms/Rooms.tsx) rather than freezing the picture; never
-    // wait longer than WARM_MAX
+    // wait longer than WARM_MAX (by the clock: a busy page runs timers late)
     const open = () => {
-      if (useWorld.getState().warming && waited < WARM_MAX) {
-        waited += 50;
-        opening = window.setTimeout(open, 50);
-      } else useWorld.getState().setCurtain(false);
+      if (useWorld.getState().warming && performance.now() - cutAt < WARM_MAX) opening = window.setTimeout(open, 50);
+      else useWorld.getState().setCurtain(false);
     };
     const cutting = window.setTimeout(() => {
       useWorld.getState().setSection(targetId, true);
+      useWorld.getState().setUpcoming(null);
+      cutAt = performance.now();
       opening = window.setTimeout(open, 90);
     }, CURTAIN_MS);
     return () => {
       window.clearTimeout(cutting);
       window.clearTimeout(opening);
       useWorld.getState().setCurtain(false);
+      useWorld.getState().setUpcoming(null);
     };
   }, [targetId]);
 

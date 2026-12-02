@@ -2,7 +2,7 @@
 
 import { Environment, Lightformer, useProgress } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
-import { Suspense, useEffect, useState } from "react";
+import { memo, Suspense, useEffect, useState } from "react";
 import { CustomToneMapping, type Material, type Texture } from "three";
 import { useWorld } from "../../lib/store";
 import AtmosphereDriver from "./atmosphere/AtmosphereDriver";
@@ -13,7 +13,7 @@ import "./atmosphere/grade";
 import Bowl, { stadium } from "./Bowl";
 import { preloadPeople } from "./rooms/clerk";
 import { preloadSurfaces } from "./rooms/surfaces";
-import { compileFor } from "./warm";
+import { compileFor, ROOM_LIGHT_SIZE } from "./warm";
 import CameraRig from "./camera/CameraRig";
 import Intro from "./camera/Intro";
 import Fireworks from "./eggs/Fireworks";
@@ -166,7 +166,7 @@ function Surroundings() {
     );
   }
   return (
-    <Environment resolution={128} frames={1}>
+    <Environment resolution={ROOM_LIGHT_SIZE} frames={1}>
       <color attach="background" args={["#0c0f15"]} />
       <Lightformer form="rect" intensity={3} color="#ffffff" position={[0, 6, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[10, 10, 1]} />
       <Lightformer form="rect" intensity={1.6} color="#ffe2b8" position={[-6, 2, 2]} rotation={[0, Math.PI / 2, 0]} scale={[8, 3, 1]} />
@@ -187,7 +187,11 @@ const DPR: Record<string, [number, number]> = { low: [1, 1], medium: [1, 1.5], h
 // The last resort when "low" is still too slow: fewer dots than the page has
 const LEAN_DPR = 0.75;
 
-export default function World3D() {
+// Drawn again only when its own settings change (a new section or the
+// page around it must not redraw the canvas: that resets its picture size)
+export default memo(World3D);
+
+function World3D() {
   const quality = useWorld((s) => s.quality);
   const lean = useWorld((s) => s.lean);
   // The canvas's own smoothing of edges (antialias), chosen once, when it

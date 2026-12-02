@@ -535,3 +535,29 @@ Result, real frames with the pointer moving:
 Triangles drawn in the view round the stadium: 1.03 million before, 590,000 after.
 
 On Ryan's screen the frame governor tries the full 1.25 first, sees it cannot keep up and settles at 1 dot per page pixel, at a steady 60. Flicker on the stands unchanged (0.02% / 0.07%).
+
+### Rooms: a short curtain, and the stadium at full rate after them (2026-12-02)
+
+Ryan asked for the rooms to be smooth too. Settled in a room, every room already drew at a steady 60 at both picture sizes (4 to 7.5 ms a picture on the graphics chip). What was rough was getting in and out. Measured as a visitor sees it (the test browser told not to ask for reduced motion, so the curtain is used):
+
+- **The curtain stayed drawn about 4.5 s for every room**, because the room was not ready before the 4 s limit. The room's pictures were sent to the graphics chip one a frame, 120 to 160 of them, most already there; its surfaces were shown one material every two frames, up to 616 in the dressing room; and it was all built afresh on every visit.
+- **Back in the stadium, the picture dropped to half rate** and could stay there for up to a minute. Two causes, both found from a log of the frame governor's choices (`__activity.ladderLog`): React drew the 3D canvas again on every new section, which set its picture size back to the canvas's own and undid the governor's choice without it knowing; and the governor kept one rung for the rooms and the stadium alike, so a cheap room let it climb to the sharpest picture and the stadium then fell two rungs at once. A few slow frames after a cut also counted as a slow machine.
+
+What changed:
+- **Rooms stay built** after a visit, hidden while the visitor is elsewhere (`rooms/Rooms.tsx`): their shaders and pictures stay ready, so a return visit needs no getting ready. Hidden, a room is not drawn, its lamps light nothing, it is out of reach of clicks (three.js aims clicks at hidden things too: it is taken off every layer), it skips three.js's per-frame placing of its parts, and number 8 is not animated there (`players/RoomSaini.tsx`).
+- **A room starts being built the moment the view starts to cut to it**, while the curtain closes (`upcoming` in the store), not after. Built while the stadium is still the scene, it is compiled with a stand-in for the rooms' own reflected light (`roomLight` in `warm.ts`, the same size as the real one, `ROOM_LIGHT_SIZE`), as shaders are built for one kind of reflected light or the other; and the stadium's own warm-up leaves hidden rooms out, so it cannot give their materials the stadium's shaders.
+- **Getting a room ready is quicker**: pictures already on the graphics chip are skipped and the rest sent several a frame (`TEXTURE_BUDGET`); the surfaces are shown a few shaders' worth at a time, grouped by shader (the dressing room has 616 materials but 17 shaders), the batch growing while frames stay quick (`REVEAL`); parts that arrive after the room was built (number 8, people whose pictures loaded late) are gathered and got ready before it is shown; and the curtain stays drawn a few more pictures (`SETTLE_FRAMES`) and until the graphics chip has caught up with everything queued (a fence in its queue; `CATCH_UP_MAX`), as its driver finishes some shaders in a process of its own and the first pictures after the curtain waited for it.
+- **The frame governor** keeps a rung for each place (the stadium, each room); puts back its picture size if the canvas changes it; counts a single long frame as an ordinary late one (`LADDER.hitch`); and needs two slow stretches in a row before stepping down, unless far behind (`LADDER.farBehind`). The 3D canvas is no longer drawn again by React when the section changes (`memo` in `World3D.tsx`). The curtain's 4 s limit is now kept by the clock (`WorldShell.tsx`): a busy page runs timers late.
+- A bug on the way, caught by the test pictures: a page opened straight onto a room crashed into the flat view (a value used before it was declared); fixed before committing.
+
+Measured on this laptop (Intel Iris Xe, 1536 x 864 at 1.25):
+
+| | before | after |
+|---|---|---|
+| curtain, first visit to a room | 4.5 to 4.7 s | 2.1 to 3.1 s |
+| curtain, a room visited before | 2.0 to 3.4 s | 0.4 to 0.6 s |
+| pauses after the curtain opens | up to 167 ms | none |
+| the stadium after the rooms | half rate, for up to a minute | its own rung, full rate |
+
+- Tried and left out: building the rooms ahead while the picture rested. It brought a first visit's curtain down to 1.1 to 1.6 s, but building a room takes the page away for 0.1 to 0.4 s at a time (measured, several times a room), and a visitor who moved just then saw the stadium freeze (the visit walk-through caught freezes of 0.7 to 1.1 s). A first visit still spends 1.5 to 2 s compiling the room's twenty or so shaders, which this graphics chip does largely one after another, behind the curtain.
+- New measuring figures: `__activity.lastWarm` (each step of the last room's getting ready) and `__activity.ladderLog` (the governor's last choices and why).

@@ -40,6 +40,7 @@ This is Ryan Rai Saini's personal site: a portfolio set inside a 3D football sta
 - Per-frame values live in plain shared objects (`atmosphere/state.ts`, `camera/CameraRig.tsx`'s `rig`), not React state. The lint rule `react-hooks/immutability` is switched off for the 3D folder for that reason.
 - `useFrame` priorities: the atmosphere runs at -10, the camera at -5, everything else at 0. Never use a positive priority; it turns off automatic rendering.
 - Positions are in metres. North is +X; the main stand is at -Z. Rooms are built far from the bowl, at the origins in `spots.ts`.
+- A room, once built (when the view first cuts to it), stays in the scene hidden (`rooms/Rooms.tsx`, `hide`): not drawn, off every layer, its per-frame placing skipped. Anything inside a room that animates in `useFrame` should do nothing while its room is not the one shown, as number 8 does (`players/RoomSaini.tsx`).
 - The dev server sometimes misses an edit to `app/globals.css` made by a script. If a new style does not show up, add a blank line to the file and save again.
 - A first visit opens on a start screen in the tunnel (`data-intro` on `<html>`: "start", then "play", then "done"; `app/lib/intro.ts`). While it shows, the camera holds still (`rig.holdStill`) and the picture rests like anywhere else.
 - Test switches (`?time=`, `?weather=`, `?roof=`, `?quality=`, `?ladder=off`, `?nointro=1`, `?view=`) and the console helpers `__world`, `__look`, `__tune`, `__bake` and `__activity` are listed in WHERE-TO-EDIT.md, section 8.
