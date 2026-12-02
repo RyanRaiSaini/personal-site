@@ -256,7 +256,10 @@ export default function CameraRig() {
           rig.azimuth += dt * 0.028;
         }
         const pose = destination();
-        const k = 1 - Math.exp(-(home ? 4 : 3) * dt);
+        // while the visitor drags, the view keeps close behind the hand
+        // (a quarter of a second behind felt heavy, like dragging through
+        // water); otherwise it eases in gently
+        const k = 1 - Math.exp(-(rig.dragging ? 12 : home ? 4 : 3) * dt);
         scratch.set(...pose.position);
         scratchTarget.set(...pose.target);
         if (!reduced) {

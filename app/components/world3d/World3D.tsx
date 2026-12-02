@@ -2,7 +2,7 @@
 
 import { Environment, Lightformer, useProgress } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { CustomToneMapping, type Material, type Texture } from "three";
 import { useWorld } from "../../lib/store";
 import AtmosphereDriver from "./atmosphere/AtmosphereDriver";
@@ -177,16 +177,25 @@ function Surroundings() {
 }
 
 // How finely the picture is drawn, as [least, most] screen dots per
-// page pixel. A sharp laptop screen has 1.25 to 2; drawing every one of
-// them is what costs a built-in graphics chip the most, so only the
-// "high" level goes near it.
-const DPR: Record<string, [number, number]> = { low: [1, 1], medium: [1, 1.25], high: [1, 1.75] };
+// page pixel. A sharp laptop screen has 1.25 to 2. The "high" level draws
+// every one, as the best-known 3D portfolio sites do (measured
+// 2026-12-01: both drew 2 on a sharp screen); until then it stopped at
+// 1.75, and on a Mac's screen the stands looked soft. If a machine cannot
+// keep up, FrameGovernor.tsx draws a smaller picture, down to one dot
+// per page pixel.
+const DPR: Record<string, [number, number]> = { low: [1, 1], medium: [1, 1.5], high: [1, 2] };
 // The last resort when "low" is still too slow: fewer dots than the page has
 const LEAN_DPR = 0.75;
 
 export default function World3D() {
   const quality = useWorld((s) => s.quality);
   const lean = useWorld((s) => s.lean);
+  // The canvas's own smoothing of edges (antialias), chosen once, when it
+  // is made. At "high" the effects draw the picture into a smoothed buffer
+  // of their own (atmosphere/Effects.tsx), and smoothing the canvas as well
+  // only did the same work twice, on every dot of the screen. A visit that
+  // starts at "high" keeps that buffer at every level (`Smoothing` there).
+  const [antialias] = useState(() => useWorld.getState().quality !== "high");
 
   return (
     <Canvas
@@ -197,7 +206,7 @@ export default function World3D() {
       // `shadows` alone asks for, and fell back to these with a warning
       shadows={quality !== "low" && "percentage"}
       dpr={lean ? LEAN_DPR : DPR[quality]}
-      gl={{ antialias: true, powerPreference: "high-performance", toneMapping: CustomToneMapping }}
+      gl={{ antialias, powerPreference: "high-performance", toneMapping: CustomToneMapping }}
       camera={{ position: [0, ORBIT.height, ORBIT.radiusZ], fov: ORBIT.fov, near: 0.3, far: 2000 }}
       // Checking each shader for errors makes the browser wait for the
       // graphics driver to finish compiling it: entering a room froze for

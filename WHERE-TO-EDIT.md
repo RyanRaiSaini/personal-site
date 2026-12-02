@@ -305,12 +305,14 @@ There are no audio files. Everything is generated in the browser, and it is sile
 |---|---|---|
 | Who gets the 3D tour and who gets the flat match view? | Phones and browsers without WebGL get the match view unless the visitor picks "3D tour". The choice is remembered. | `app/components/world/WorldShell.tsx` |
 | How soft the crowd goes behind the camera's subject in a close shot (0 sharp, 1 the full long-lens look) | `SOFTEN` | `app/components/world3d/stadium/Crowd.tsx` |
-| How good should the 3D be on this device? | Guessed from the device (three levels). While moving, the picture is drawn smaller (down to 70%) when a frame takes too long to draw, and back up when there is time to spare (dynamic resolution, `RESOLUTION`); then the level is lowered if the frame rate still drops below 24 | `app/lib/quality.ts`, `app/components/world3d/FrameGovernor.tsx` |
-| Smooth motion: when a machine cannot hold the screen's rate, frames are held to half of it (an even 30 on a 60 Hz screen) rather than an uneven 35 to 45; set `below` to 0 to switch it off | `HALF_RATE` | `app/components/world3d/FrameGovernor.tsx` |
+| How good should the 3D be on this device? | Guessed from the device (three levels; how sharp each draws is `DPR` in `World3D.tsx`). Then, while moving, the pictures drawn each second are counted against the screen's own rate; a machine that falls behind steps down a ladder: a smaller picture (on a sharp screen, 2 dots per page pixel, then 1.5, then 1; never fewer), then an even half of the screen's rate (a third on a 120 Hz screen), then the quality level. Every so often it tries one rung up. | `app/lib/quality.ts`, `LADDER` and `PROBE` in `app/components/world3d/FrameGovernor.tsx` |
+| Smooth motion: what counts as keeping up (`keepsUp`) and as falling behind (`fallsBehind`, 0.88: 49 a second on a 60 Hz screen judders, so it steps down to an even 30); the slowest rate aimed for (`lowestRate`) | `LADDER` | `app/components/world3d/FrameGovernor.tsx` |
+| How the crowd is simplified as fans get smaller on screen (solid patches far off, people near). Judged by size on screen, so a long lens (About) still shows people; tuned in the view round the stadium | `REFERENCE`, the shader's `seen` and `vFar` | `app/components/world3d/stadium/Crowd.tsx` |
+| How closely the view follows a drag (higher is closer) | `rig.dragging ? 12` | `app/components/world3d/camera/CameraRig.tsx` |
 | How far time moves on each frame (after a pause, one ordinary frame; never more than 50 ms) | `stepOf` | `app/components/world3d/activity.ts` |
 | Shaders and pictures got ready before they are needed: the stadium's when idle after loading, a room's behind the curtain before it is shown | `WarmUp`; `Warmed`; `compileFor`; `WARM_MAX` (longest the curtain waits) | `world3d/World3D.tsx`, `world3d/rooms/Rooms.tsx`, `world3d/warm.ts`, `world/WorldShell.tsx` |
 | Parts of the stadium that never move, placed once and then skipped every frame | wrap them in `Frozen` (only things that never move) | `app/components/world3d/Frozen.tsx`, used in `world3d/Bowl.tsx` |
-| How often is the stadium redrawn? | Every frame while something moves or the visitor is doing something, 30 a second for a while after, then not at all until the next input. Never while the tab is hidden. | `REST_AFTER` in `app/components/world3d/FrameGovernor.tsx` |
+| How often is the stadium redrawn? | Every frame the machine keeps up with (see the ladder above) while something moves or the visitor is doing something, and at the same rate for a while after, then not at all until the next input. Never while the tab is hidden. | `REST_AFTER` in `app/components/world3d/FrameGovernor.tsx` |
 | What if the stadium fails to load? | A loading bar shows progress; after 12 seconds it offers the flat view; if the 3D breaks, the flat view opens by itself | `app/components/world/WorldShell.tsx` |
 | Light or dark on first load? | The roof follows Brampton: dark at night. Decided before the page paints. | the `bootScript` in `app/layout.tsx` |
 | When is the start screen shown? | Home page, once per visit, on the 3D tour only, and not for visitors who have asked their device for less motion. "Start the tour" plays the walk-out and opens About; "Skip to the stadium" goes to the overview. The top bar is there throughout. | `bootScript` in `app/layout.tsx`, `app/lib/intro.ts`, `app/components/world/WorldShell.tsx`, `world3d/camera/Intro.tsx` |
@@ -338,7 +340,7 @@ In the browser console:
 - `__world.getState()` shows the site's live state.
 - `__look(x, y, z, targetX, targetY, targetZ, fov)` parks the camera anywhere (`__look()` lets go).
 - `__tune.sun = 1.2` (also `sky`, `fill`, `floods`, `exposure`, `bounce`, `floor`) tries a lighting change live; 1 is the built-in value.
-- `__bake` holds the shade settings, and `__activity.pace` says whether the picture is being drawn at "full", "ambient" or "rest".
+- `__bake` holds the shade settings, and `__activity.pace` says whether the picture is being drawn at "full", "ambient" or "rest"; `__activity.drawRate` is the pictures drawn a second in the last stretch at full rate, and `__activity.divisor` the frames per picture (2 is half the screen's rate).
 
 ---
 

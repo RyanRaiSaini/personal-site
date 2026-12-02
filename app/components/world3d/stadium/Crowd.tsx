@@ -2,7 +2,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { use, useEffect, useMemo } from "react";
-import { Color, DoubleSide, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, NoColorSpace, PlaneGeometry, SRGBColorSpace, TextureLoader, Vector4, type Texture } from "three";
+import { Color, DoubleSide, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, NoColorSpace, PlaneGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector4, type Texture } from "three";
 import { useWorld } from "../../../lib/store";
 import { stir } from "../activity";
 import { atmo } from "../atmosphere/state";
@@ -89,11 +89,22 @@ const WOMEN = 0.4;
 // how much the crowd softens away from the camera's subject in a close
 // shot, 0 (sharp) to 1 (the full long-lens look)
 const SOFTEN = 0;
+// How the crowd is simplified with distance is judged by how big each fan
+// looks in the picture, not by how far off he is: through the long lens of
+// About, fans 60 m away fill forty pixels and must be drawn as people, while
+// in the wide view round the stadium the same fans are a few pixels and are
+// drawn as patches of colour (they flicker otherwise). REFERENCE is the
+// view the distances below were tuned in: a picture 800 pixels tall through
+// the 48° lens of the view round the stadium (spots.ts, ORBIT), where a
+// fan's size on screen is REFERENCE / distance. (Until 2026-12-01 it went by
+// distance alone, and About's stands came out as a mosaic of flat blocks.)
+const REFERENCE = 400 / Math.tan((24 * Math.PI) / 180);
 
 // how much of his cell each person fills, [left, right, top] as shares of
 // it (written by scripts/pack-crowd.mjs): each fan's card is cut to that,
 // because the empty corners cost as much to draw as the person
 type Box = [number, number, number];
+const bufferSize = new Vector2();
 
 let sheets: Promise<{ colour: Texture; mask: Texture; backColour: Texture; backMask: Texture; boxes: Box[]; tones: number[] }> | null = null;
 export function loadSheets() {
@@ -143,20 +154,21 @@ export default function Crowd() {
 
     const material = new MeshStandardMaterial({ map: pictures.colour, roughness: 0.85, side: DoubleSide, alphaTest: 0.4, alphaToCoverage: true });
     material.name = "Crowd";
-    const uniforms = { uJump: { value: 0 }, uTime: { value: 0 }, uFocus: { value: 60 }, uSoft: { value: 0 } };
+    const uniforms = { uJump: { value: 0 }, uTime: { value: 0 }, uFocus: { value: 60 }, uSoft: { value: 0 }, uLens: { value: 1 } };
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uJump = uniforms.uJump;
       shader.uniforms.uTime = uniforms.uTime;
       shader.uniforms.uFocus = uniforms.uFocus;
       shader.uniforms.uSoft = uniforms.uSoft;
+      shader.uniforms.uLens = uniforms.uLens;
       shader.uniforms.uMask = { value: pictures.mask };
       shader.uniforms.uBackMap = { value: pictures.backColour };
       shader.uniforms.uBackMask = { value: pictures.backMask };
       // each cell's outline, and how dark the pictured person's own skin is
       shader.uniforms.uBox = { value: pictures.boxes.map(([left, right, top], c) => new Vector4(left, right, top, pictures.tones[c] ?? 0)) };
       shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", `#include <common>\nattribute vec3 aShirt;\nattribute vec3 aFan;\nuniform float uJump;\nuniform float uTime;\nuniform float uFocus;\nuniform float uSoft;\nvarying float vBlur;
-varying float vFar;\nvarying float vMirror;\nvarying vec2 vBackUv;\nuniform vec4 uBox[ ${CELLS} ];\nvarying vec3 vShirt;\nvarying vec3 vSkin;\nvarying vec3 vLegs;\nvarying vec3 vHair;`)
+        .replace("#include <common>", `#include <common>\nattribute vec3 aShirt;\nattribute vec3 aFan;\nuniform float uJump;\nuniform float uTime;\nuniform float uFocus;\nuniform float uSoft;\nuniform float uLens;\nvarying float vBlur;
+varying float vFar;\nvarying float vHaze;\nvarying float vMirror;\nvarying vec2 vBackUv;\nuniform vec4 uBox[ ${CELLS} ];\nvarying vec3 vShirt;\nvarying vec3 vSkin;\nvarying vec3 vLegs;\nvarying vec3 vHair;`)
         .replace(
           "#include <begin_vertex>",
           `#include <begin_vertex>
@@ -172,10 +184,14 @@ varying float vFar;\nvarying float vMirror;\nvarying vec2 vBackUv;\nuniform vec4
           // moving him by part of a pixel flips those pixels between him
           // and the blue seat behind, which flickers (it did, 2026-11-24)
           vec3 seatAt = ( modelMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ) ).xyz;
-          float near = 1.0 - smoothstep( 12.0, 30.0, distance( seatAt, cameraPosition ) );
+          // how far off he looks: the distance at which he would be this big
+          // in the reference view (REFERENCE above). Through a long lens, or
+          // in a sharper picture, fans look nearer than they are.
+          float seen = distance( seatAt, cameraPosition ) / uLens;
+          float near = 1.0 - smoothstep( 12.0, 30.0, seen );
           // far off, each fan a little wider, so neighbours touch: the dark
           // gaps between distant fans flashed as the camera moved
-          float wide = smoothstep( 30.0, 90.0, distance( seatAt, cameraPosition ) );
+          float wide = smoothstep( 30.0, 90.0, seen );
           transformed.x *= 1.0 + 0.6 * wide;
           float own = aFan.z * 6.2832;
           float pace = 0.35 + fract( aFan.z * 7.3 ) * 0.5;
@@ -191,7 +207,9 @@ varying float vFar;\nvarying float vMirror;\nvarying vec2 vBackUv;\nuniform vec4
           // far off, the crowd evens out, as a lens and the haze soften a
           // distant crowd: fans a pixel or two wide flashing between white
           // shirts and blue seats as the camera moves is what it prevents
-          vFar = smoothstep( 28.0, 95.0, -mvPosition.z );
+          // (by how far off he looks; the haze, by how far off he is)
+          vFar = smoothstep( 28.0, 95.0, -mvPosition.z / uLens );
+          vHaze = smoothstep( 28.0, 95.0, -mvPosition.z );
           vBlur = uSoft * clamp( abs( -mvPosition.z - uFocus ) / max( uFocus, 1.0 ) * 0.9, 0.0, 1.5 );`,
         )
         .replace(
@@ -221,7 +239,7 @@ varying float vFar;\nvarying float vMirror;\nvarying vec2 vBackUv;\nuniform vec4
           float h = fract( aFan.z * 29.3 ) * ( 1.0 - 0.6 * aFan.y );
           vHair = h < 0.42 ? vec3( 0.022, 0.018, 0.015 ) : h < 0.66 ? vec3( 0.07, 0.042, 0.025 ) : h < 0.8 ? vec3( 0.17, 0.1, 0.05 ) : h < 0.9 ? vec3( 0.42, 0.3, 0.15 ) : vec3( 0.36, 0.35, 0.34 );`,
         );
-      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vBlur;\nvarying float vFar;\nvarying float vMirror;\nvarying vec2 vBackUv;\nuniform sampler2D uMask;\nuniform sampler2D uBackMap;\nuniform sampler2D uBackMask;\nvarying vec3 vShirt;\nvarying vec3 vSkin;\nvarying vec3 vLegs;\nvarying vec3 vHair;").replace(
+      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vBlur;\nvarying float vFar;\nvarying float vHaze;\nvarying float vMirror;\nvarying vec2 vBackUv;\nuniform sampler2D uMask;\nuniform sampler2D uBackMap;\nuniform sampler2D uBackMask;\nvarying vec3 vShirt;\nvarying vec3 vSkin;\nvarying vec3 vLegs;\nvarying vec3 vHair;").replace(
         "#include <map_fragment>",
         `// which side of him the camera sees: his front, or his back
         bool fromBehind = gl_FrontFacing == ( vMirror < 0.0 );
@@ -246,14 +264,23 @@ varying float vFar;\nvarying float vMirror;\nvarying vec2 vBackUv;\nuniform vec4
         // far off, a touch of the haze's colour. (Less haze and stronger
         // shirt colour was tried on 2026-12-01: the distant stands flickered
         // more, 0.10% to or from blue against 0.07%, so it stays as it is.)
-        body = mix( body, vec3( 0.2, 0.22, 0.3 ), 0.18 * vFar );
+        body = mix( body, vec3( 0.2, 0.22, 0.3 ), 0.18 * vHaze );
         // and each distant fan a little lighter or darker than the next, so
         // the solid patches still read as people
         body *= 1.0 - 0.25 * solid * fract( vSkin.r * 91.7 + vShirt.g * 53.3 + vLegs.b * 17.1 );
         diffuseColor.rgb *= body;
         // the outline from the sharp picture: a softened outline cut off at
         // the alpha test would make fans vanish and reappear over their seats
-        diffuseColor.a *= mix( fromBehind ? texture2D( uBackMap, vBackUv ).a : texture2D( map, vMapUv ).a, 1.0, solid );`,
+        // Each smaller copy of the picture (used as a fan gets smaller on
+        // screen) averages his outline with the empty space round it, so thin
+        // parts, an arm or the edge of the hair, fade under the cut-off and
+        // the fan wastes away. The outline is made bolder to match, by how
+        // many sizes down the copy is (after Ben Golus's alpha-to-coverage
+        // article; Castaño, "Computing alpha mipmaps")
+        vec2 texels = vMapUv * vec2( textureSize( map, 0 ) );
+        float level = max( 0.0, 0.5 * log2( max( max( dot( dFdx( texels ), dFdx( texels ) ), dot( dFdy( texels ), dFdy( texels ) ) ), 1e-8 ) ) );
+        float outline = fromBehind ? texture2D( uBackMap, vBackUv ).a * ( 1.0 + 0.25 * max( level - 1.0, 0.0 ) ) : texture2D( map, vMapUv ).a * ( 1.0 + 0.25 * level );
+        diffuseColor.a *= mix( outline, 1.0, solid );`,
       ).replace(
         "#include <aomap_fragment>",
         // no sheen of reflected sky on the hair: on a flat picture it is a
@@ -264,7 +291,7 @@ varying float vFar;\nvarying float vMirror;\nvarying vec2 vBackUv;\nuniform vec4
         reflectedLight.directSpecular *= 1.0 - hair;`,
       );
     };
-    material.customProgramCacheKey = () => "crowd-v15";
+    material.customProgramCacheKey = () => "crowd-v16";
     withBakedLight(material, "seat");
 
     const n = seated.length;
@@ -327,7 +354,10 @@ varying float vFar;\nvarying float vMirror;\nvarying vec2 vBackUv;\nuniform vec4
   );
 
   // A goal: everybody up, for a few seconds, then back down
-  useFrame(() => {
+  useFrame(({ gl, camera }) => {
+    // how much bigger fans look than in the reference view: the picture's
+    // height in pixels and the lens (projectionMatrix[5] is 1 / tan(fov / 2))
+    uniforms.uLens.value = (0.5 * gl.getDrawingBufferSize(bufferSize).y * camera.projectionMatrix.elements[5]) / REFERENCE;
     const since = (performance.now() - useWorld.getState().cheerAt) / 1000;
     const jump = since >= 0 && since < CHEER_SECONDS ? Math.min(1, since * 4) * Math.min(1, (CHEER_SECONDS - since) * 1.5) : 0;
     uniforms.uJump.value = jump;

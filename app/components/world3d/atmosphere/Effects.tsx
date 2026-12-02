@@ -19,7 +19,9 @@ import { gradeShader } from "./grade";
 //
 // When it is on, the picture is drawn to a hidden canvas first, and the
 // renderer leaves out its own last step, the broadcast grade (grade.ts).
-// So the same grade is the last thing this pass does.
+// So the same grade is the last thing this pass does. A visit that began
+// at "high" and has since stepped down keeps a plain version of this pass
+// (`Smoothing`): its canvas was made without smoothing of its own.
 //
 // To make the glow stronger or weaker, change `intensity`. To make
 // fewer things glow, raise `luminanceThreshold`.
@@ -40,13 +42,37 @@ class BroadcastGrade extends Effect {
 
 export default function Effects() {
   const quality = useWorld((s) => s.quality);
-  if (quality !== "high") return null;
-  return <Composer />;
+  const gl = useThree((s) => s.gl);
+  if (quality === "high") return <Composer />;
+  // A visit that began at "high" has a canvas without its own smoothing of
+  // edges (World3D.tsx); if it has since stepped down, the picture still
+  // goes through a smoothed buffer, with the grade and nothing else
+  if (!gl.getContextAttributes()?.antialias) return <Smoothing />;
+  return null;
+}
+
+// the broadcast grade, at the exposure the atmosphere sets for the time of
+// day (AtmosphereDriver.tsx)
+function useGrade() {
+  const grade = useMemo(() => new BroadcastGrade(), []);
+  useFrame(({ gl }) => {
+    grade.uniforms.get("uGradeExposure")!.value = gl.toneMappingExposure;
+  });
+  return grade;
+}
+
+function Smoothing() {
+  const grade = useGrade();
+  return (
+    <EffectComposer multisampling={4} enableNormalPass={false}>
+      <primitive object={grade} />
+    </EffectComposer>
+  );
 }
 
 function Composer() {
   const camera = useThree((s) => s.camera);
-  const grade = useMemo(() => new BroadcastGrade(), []);
+  const grade = useGrade();
   // A camera lens's shallow focus: sharp on what the camera looks at, the
   // stands behind a little softer and the lights turning to soft discs.
   // Wide shots are sharp throughout, as on television; the closer the
@@ -58,9 +84,7 @@ function Composer() {
   }, [camera]);
   useEffect(() => () => lens.dispose(), [lens]);
 
-  // the exposure the atmosphere sets for the time of day (AtmosphereDriver.tsx)
-  useFrame(({ gl }) => {
-    grade.uniforms.get("uGradeExposure")!.value = gl.toneMappingExposure;
+  useFrame(() => {
     lens.target!.copy(rig.target);
     const focus = rig.position.distanceTo(rig.target);
     // a light touch: strong enough to lift the subject, not so strong

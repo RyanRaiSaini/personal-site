@@ -19,8 +19,13 @@ export const activity = {
   wake: null as null | (() => void),
   // how many pictures have been drawn since the page opened (for measuring)
   frames: 0,
-  // whether the picture is held to half the screen's rate (FrameGovernor.tsx)
+  // the picture is drawn on every `divisor`-th frame of the screen: 1, or 2
+  // (half its rate) and more on a machine that cannot keep up; `halfRate`
+  // is whether it is more than 1 (FrameGovernor.tsx)
+  divisor: 1,
   halfRate: false,
+  // pictures drawn a second in the last stretch at full rate (for measuring)
+  drawRate: 0,
 };
 
 // For measuring from outside (scripts/measure.mjs) and from the console

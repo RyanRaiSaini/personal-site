@@ -1,6 +1,6 @@
 "use client";
 
-import { useFrame, useThree } from "@react-three/fiber";
+import { advance, useFrame, useThree } from "@react-three/fiber";
 import { useEffect } from "react";
 import { useWorld } from "../../lib/store";
 import { activity, type Pace } from "./activity";
@@ -10,27 +10,44 @@ import { rig } from "./camera/CameraRig";
 // Decides how often the 3D picture is redrawn, so the stadium does not
 // keep a laptop's fan running while nothing on screen is changing.
 //
-//   full     every frame the screen can show: while the visitor moves
-//            the pointer, drags, types or scrolls, and while something
-//            is in motion (a camera flight, the roof, the walk-out, a
-//            goal celebration)
-//   ambient  for a while after that: every frame on a machine that draws
-//            quickly (SMOOTH_IDLE_UNDER), otherwise 30 a second, for the
-//            slow drift round the stadium and the players' idling
+//   full     every frame the machine can keep up with: while the visitor
+//            moves the pointer, drags, types or scrolls, and while
+//            something is in motion (a camera flight, the roof, the
+//            walk-out, a goal celebration)
+//   ambient  for a while after that, at the same rate, for the slow drift
+//            round the stadium and the players' idling. (It used to drop
+//            to 30 a second on slower machines; motion that changes pace
+//            as it goes looks like a stutter, so it no longer does.)
 //   rest     nothing is drawn at all until the visitor does something.
 //            Also whenever the tab is hidden.
 //
-// It also keeps the picture smooth on slower machines. First, dynamic
-// resolution, as games do: it times how long each picture takes to draw,
-// and when that is too long for a smooth frame rate it draws the picture
-// a little smaller (down to RESOLUTION.min, 80%, of the full size), going back
-// up when there is time to spare. On a slow laptop the graphics chip
-// filling pixels was what held the frame rate down (2026-11-24): three
-// quarters of the resolution drew in about 16 ms instead of 26. Timing the
-// drawing, not counting frames, leaves alone laptops that cap the browser
-// at 30 to save battery. Then, if the frame rate still falls under SLOW,
-// it steps the quality level down: high, medium, low, and last a smaller
-// picture (`lean` in the store).
+// It also keeps the motion even on machines that cannot keep up with
+// their screen, as games do. It counts the pictures actually drawn each
+// second and compares them with the screen's own rate (measured from the
+// frames on which nothing was drawn: there is no way to ask for it). A
+// machine that falls behind steps down a ladder of rungs:
+//
+//   1. a smaller picture: on a sharp (Retina) screen, from two dots per
+//      page pixel to one and a half, then one. Never fewer dots than page
+//      pixels, which blurs; and only these sizes, as a picture a little
+//      smaller than the screen is stretched to fit and loses its edges
+//   2. then an even half of the screen's rate (a third, a quarter, on a
+//      120 Hz screen) at the full picture size again: an even 30 a second
+//      looks smoother than an uneven 35 to 45, which judders
+//   3. then the smaller pictures at that rate
+//   4. and last, the quality level: high, medium, low, then a smaller
+//      picture still (`lean` in the store)
+//
+// Every so often (PROBE) it tries one rung up, and stays there if the
+// machine keeps up; if not, it waits twice as long before trying again.
+// Counting pictures rather than timing them works on every machine: a
+// Mac's graphics chip draws after the browser has moved on, so timing the
+// drawing there measured almost nothing (2026-12-01), and the old half-
+// rate lock let go and caught again every few seconds.
+//
+// It draws each picture itself, in the same frame in which it decides to
+// (`advance`), rather than asking for one to be drawn on the next frame:
+// the picture answers the pointer a frame sooner.
 //
 // To change how long the stadium keeps moving when left alone, change
 // REST_AFTER.
@@ -38,26 +55,22 @@ import { rig } from "./camera/CameraRig";
 
 // ms at full rate after the visitor last did something
 const FULL_FOR = 1500;
-const AMBIENT_GAP = 1000 / 30;
-// ...unless a picture takes less than this many ms to draw: then the idle
-// motion (the drift round the stadium, the players idling, the crowd's
-// sway) is drawn at the full rate too, so it glides instead of stepping.
-// Slower machines keep 30 a second, to stay cool. (Ryan asked for
-// smoother motion, 2026-12-01.)
-const SMOOTH_IDLE_UNDER = 9;
 // ms after the last input before the picture stops altogether
 const REST_AFTER = { home: 45_000, section: 15_000, reducedMotion: 4_000, start: 4_000 };
-// Under this many frames a second at full rate, step the quality down.
-// (Some laptops cap browsers at 30 to save battery, so 30 must not count as slow.)
-const SLOW = 24;
-// Held to half the screen's rate when the full-rate frame rate stays under
-// `below` of the screen's; let go when a picture takes under
-// `releaseUnder` of a frame to draw
-const HALF_RATE = { below: 0.8, releaseUnder: 0.55 };
-// Dynamic resolution: the share of the full picture size, and the drawing
-// times (ms a picture) that make it step down or back up
-// (min was 0.7; at that size the stands looked soft, so it stops at 0.8)
-const RESOLUTION = { min: 0.8, step: 0.1, slowerThan: 16, fasterThan: 8 };
+// The ladder's settings:
+//   keepsUp / fallsBehind  shares of the aimed-for rate: drawing at least
+//                          `keepsUp` of it is keeping up, under
+//                          `fallsBehind` is falling behind
+//   lowestRate             never aim below this many pictures a second
+//   window                 ms of drawing at full rate judged at a time
+// (49 a second on a 60 Hz screen, which judders, is falling behind)
+const LADDER = { keepsUp: 0.95, fallsBehind: 0.88, lowestRate: 28, window: 2000 };
+// ms before trying one rung up again: doubled after each failed try, and
+// never shortened again, so the rate changes less and less often (some
+// views cost more than others, and a try that works in one fails in the next)
+const PROBE = { first: 6000, most: 60_000 };
+// screens' usual rates, which the measured rate is rounded to
+const RATES = [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 240];
 
 function paceNow(now: number): Pace {
   if (document.hidden) return "rest";
@@ -72,43 +85,60 @@ function paceNow(now: number): Pace {
   return since < limit ? "ambient" : "rest";
 }
 
-// The dynamic resolution's state: drawing time gathered since the last
-// judgement, the share of the full size now drawn, and the full size
-const drawing = { ms: 0, scale: 1, full: null as number | null, recent: 12 };
+// The screen's rate, from the gaps between frames on which nothing was
+// drawn (when every frame is drawn, a slow machine's gaps are its own
+// pace, not the screen's). The lower quarter of the gaps, as a busy page
+// only ever makes them longer, rounded to a usual rate when close to one.
+function screenRate(gaps: number[]) {
+  if (gaps.length < 8) return 60;
+  const sorted = [...gaps].sort((a, b) => a - b);
+  const hz = 1000 / sorted[Math.floor(sorted.length / 4)];
+  const usual = RATES.reduce((best, r) => (Math.abs(r - hz) < Math.abs(best - hz) ? r : best));
+  return Math.abs(usual - hz) / usual < 0.08 ? usual : hz;
+}
+
+// The picture sizes the ladder uses, in dots per page pixel: the full
+// size, halfway to one (on a screen with at least one and a half), and one
+function sizesFor(full: number) {
+  if (full <= 1) return [full];
+  const sizes = [full];
+  if (full >= 1.5) sizes.push(Math.round(((full + 1) / 2) * 4) / 4);
+  sizes.push(1);
+  return sizes;
+}
+
+// The ladder's rungs for this screen, best first: at each rate (the
+// screen's, then half, a third...), the full picture down to the smallest
+type Rung = { divisor: number; dpr: number };
+function rungsFor(hz: number, sizes: number[]): Rung[] {
+  const rungs: Rung[] = [];
+  const most = Math.min(8, Math.max(1, Math.floor(hz / LADDER.lowestRate)));
+  for (let divisor = 1; divisor <= most; divisor++) for (const dpr of sizes) rungs.push({ divisor, dpr });
+  return rungs;
+}
+
+// The picture's full size (dots per page pixel), and how long drawing
+// takes: the renderer's own draw call, timed. Where the browser waits for
+// the graphics chip inside it, this shows a machine that surely cannot
+// keep up, so a try one rung up is not even made.
+const drawing = { ms: 0, full: null as number | null };
 
 export default function FrameGovernor() {
-  const invalidate = useThree((s) => s.invalidate);
+  const get = useThree((s) => s.get);
   const gl = useThree((s) => s.gl);
   const setDpr = useThree((s) => s.setDpr);
 
-  // how long the drawing takes: the renderer's own draw call, timed. (On
-  // most machines the browser waits for the graphics chip inside it.)
   useEffect(() => {
     const draw = gl.render;
     gl.render = function (scene, camera) {
       const start = performance.now();
       draw.call(this, scene, camera);
-      const took = performance.now() - start;
-      drawing.ms += took;
-      // a running average of the last few dozen pictures
-      drawing.recent += (took - drawing.recent) * 0.05;
+      drawing.ms += performance.now() - start;
     };
     return () => {
       gl.render = draw;
     };
   }, [gl]);
-
-  // a new quality level brings its own picture size: start again from full
-  useEffect(
-    () =>
-      useWorld.subscribe((state, before) => {
-        if (state.quality !== before.quality || state.lean !== before.lean) {
-          drawing.scale = 1;
-          drawing.full = null;
-        }
-      }),
-    [],
-  );
 
   // one more picture drawn
   useFrame(() => {
@@ -118,77 +148,131 @@ export default function FrameGovernor() {
   useEffect(() => {
     let frame = 0;
     let lastDrawn = 0;
-    // For judging the frame rate. Only unbroken stretches at full rate
-    // count, and not the first seconds, when the page is still loading.
-    let lastFull = 0;
-    let fullFrames = 0;
-    let fullTime = 0;
-    let slowSpells = 0;
-    let judgeAfter = performance.now() + 4000;
-    let framesAtStart = activity.frames;
+    // the address sets the quality (?quality=, for the test pictures and
+    // measurements): the picture's size holds still
     const fixedSize = new URLSearchParams(window.location.search).has("quality");
-    // The screen's own rate, measured from the gaps between frames (there
-    // is no way to ask for it), and whether the picture is held to half of
-    // it: a machine that cannot keep up draws every other frame, an even 30
-    // on a 60 Hz screen, rather than an uneven 35 to 45 that judders
-    // (HALF_RATE; the research of 2026-12-01).
-    const gaps: number[] = [];
+
+    // the screen's rate: gaps after frames on which nothing was drawn. The
+    // first few frames are left undrawn to measure it (the page is still
+    // loading behind its curtain then)
+    const idleGaps: number[] = [];
     let lastTick = 0;
-    let half = false;
-    const refresh = () => {
-      if (gaps.length < 20) return 1000 / 60;
-      const sorted = [...gaps].sort((a, b) => a - b);
-      return sorted[Math.floor(sorted.length / 2)];
+    let drewLastTick = true;
+    let measuring = 12;
+
+    // where on the ladder the picture is, and the try one rung up
+    let rung = 0;
+    let probing: number | null = null; // the rung to go back to if the try fails
+    let probeWait = PROBE.first;
+    let probeAt = performance.now() + PROBE.first;
+    let slowSpells = 0;
+
+    // the stretch being judged: only unbroken drawing at full rate counts,
+    // and not the first seconds, while the page is still loading
+    let judgeAfter = performance.now() + 4000;
+    let lastFull = 0;
+    let fullTime = 0;
+    let fullDrawn = 0;
+    let framesSeen = activity.frames;
+
+    const ladder = () => {
+      const full = (drawing.full ??= gl.getPixelRatio());
+      return rungsFor(screenRate(idleGaps), fixedSize ? [full] : sizesFor(full));
+    };
+
+    const climb = (to: number, now: number) => {
+      const rungs = ladder();
+      const from = rungs[Math.min(rung, rungs.length - 1)];
+      rung = Math.max(0, Math.min(rungs.length - 1, to));
+      const next = rungs[rung];
+      activity.divisor = next.divisor;
+      activity.halfRate = next.divisor > 1;
+      if (next.dpr !== from.dpr) {
+        setDpr(next.dpr);
+        // a new picture size stutters for a moment; do not count that
+        judgeAfter = now + 2500;
+      } else judgeAfter = now + 300;
     };
 
     const judge = (now: number) => {
-      if (lastFull && now - lastFull < 250 && now > judgeAfter) {
-        fullFrames += 1;
-        fullTime += now - lastFull;
-      }
-      lastFull = now;
-      if (fullTime < 2000) return;
-      const rate = (fullFrames * 1000) / fullTime;
-      fullFrames = 0;
-      fullTime = 0;
-      const drawn = activity.frames - framesAtStart;
-      const perPicture = drawn > 0 ? drawing.ms / drawn : 0;
-      drawing.ms = 0;
-      framesAtStart = activity.frames;
-
-      // dynamic resolution first: a smaller picture when drawing is slow,
-      // back up when there is time to spare
-      // (not when the address sets the quality, ?quality=: the test
-      // pictures and measurements need the picture size to hold still)
-      const smaller = !fixedSize && perPicture > RESOLUTION.slowerThan && drawing.scale > RESOLUTION.min + 0.001;
-      const larger = !fixedSize && perPicture > 0 && perPicture < RESOLUTION.fasterThan && drawing.scale < 1;
-      if (smaller || larger) {
-        drawing.full ??= gl.getPixelRatio();
-        drawing.scale = smaller ? Math.max(RESOLUTION.min, drawing.scale - RESOLUTION.step) : Math.min(1, drawing.scale + RESOLUTION.step);
-        setDpr(drawing.full * drawing.scale);
-        // a new picture size stutters for a moment; do not count that
-        judgeAfter = now + 3000;
-        slowSpells = 0;
+      // pictures drawn since the last frame
+      const drawn = activity.frames - framesSeen;
+      framesSeen = activity.frames;
+      // not while the stadium is loading or a room is being got ready
+      // behind the curtain: those frames are slow for reasons of their own
+      const { worldReady, curtain, warming } = useWorld.getState();
+      if (!worldReady || curtain || warming) {
+        lastFull = 0;
+        judgeAfter = Math.max(judgeAfter, now + 1500);
         return;
       }
+      if (lastFull && now - lastFull < 250 && now > judgeAfter) {
+        fullTime += now - lastFull;
+        fullDrawn += drawn;
+      }
+      lastFull = now;
+      if (fullTime < LADDER.window) return;
+      const rungs = ladder();
+      rung = Math.min(rung, rungs.length - 1);
+      const hz = screenRate(idleGaps);
+      const aim = hz / rungs[rung].divisor;
+      const rate = (fullDrawn * 1000) / fullTime;
+      const perPicture = fullDrawn > 0 ? drawing.ms / fullDrawn : 0;
+      fullTime = 0;
+      fullDrawn = 0;
+      drawing.ms = 0;
+      activity.drawRate = Math.round(rate);
 
-      // held to half the screen's rate when it cannot keep up with it; let
-      // go once drawing is comfortably quick again
-      const interval = refresh();
-      if (!half && rate < (1000 / interval) * HALF_RATE.below && rate >= SLOW) half = true;
-      else if (half && perPicture > 0 && perPicture < interval * HALF_RATE.releaseUnder) half = false;
-      activity.halfRate = half;
-
-      slowSpells = rate < SLOW ? slowSpells + 1 : 0;
-      if (slowSpells < 2) return;
+      if (rate < aim * LADDER.fallsBehind) {
+        // falling behind. If this was a try one rung up, go back and wait
+        // longer before the next try
+        if (probing !== null) {
+          climb(probing, now);
+          probing = null;
+          probeWait = Math.min(PROBE.most, probeWait * 2);
+          probeAt = now + probeWait;
+          return;
+        }
+        if (rung < rungs.length - 1) {
+          climb(rung + 1, now);
+          probeAt = now + probeWait;
+          slowSpells = 0;
+          return;
+        }
+        // the bottom of the ladder, and still too slow (twice running):
+        // a lower quality level, which starts at the top of the ladder again
+        slowSpells += 1;
+        if (slowSpells < 2) return;
+        slowSpells = 0;
+        const { quality, lean, setQuality, setLean } = useWorld.getState();
+        if (quality === "low") {
+          if (lean) return;
+          setLean(true);
+        } else setQuality(quality === "high" ? "medium" : "low");
+        // changing level makes the picture stutter for a moment; do not count that
+        judgeAfter = now + 4000;
+        return;
+      }
       slowSpells = 0;
-      const { quality, lean, setQuality, setLean } = useWorld.getState();
-      if (quality === "low") {
-        if (lean) return;
-        setLean(true);
-      } else setQuality(quality === "high" ? "medium" : "low");
-      // changing level makes the picture stutter for a moment; do not count that
-      judgeAfter = now + 4000;
+      if (rate < aim * LADDER.keepsUp) return;
+      // keeping up. A try one rung up has worked: stay, and try the next
+      // after the same wait
+      if (probing !== null) {
+        probing = null;
+        probeAt = now + probeWait;
+        return;
+      }
+      // every so often, one rung up: unless drawing a picture already takes
+      // longer than the rung above allows
+      if (rung > 0 && now >= probeAt) {
+        const allows = (1000 * rungs[rung - 1].divisor) / hz;
+        if (perPicture > allows * 0.9) {
+          probeAt = now + probeWait;
+          return;
+        }
+        probing = rung;
+        climb(rung - 1, now);
+      }
     };
 
     const loop = (now: number) => {
@@ -199,24 +283,51 @@ export default function FrameGovernor() {
         // stop altogether: nothing runs until `wake` is called
         lastFull = 0;
         lastTick = 0;
+        drewLastTick = true;
         return;
       }
+      // the next frame is booked before this one is drawn: drawing runs the
+      // scene's own code, which may call `wake`, and with no frame booked
+      // yet that started a second loop (and those, more: it hung the page)
+      frame = requestAnimationFrame(loop);
       if (pace === "full") judge(now);
-      else lastFull = 0;
-      // the gaps between frames, for the screen's rate
-      if (lastTick && now - lastTick < 100) {
-        gaps.push(now - lastTick);
-        if (gaps.length > 90) gaps.shift();
+      else {
+        lastFull = 0;
+        framesSeen = activity.frames;
+      }
+      // a frame after one on which nothing was drawn: the screen's own gap
+      // (no screen runs faster than 360 a second: a shorter gap is a slip)
+      if (lastTick && !drewLastTick && now - lastTick < 100 && now - lastTick > 2.7) {
+        idleGaps.push(now - lastTick);
+        if (idleGaps.length > 60) idleGaps.shift();
       }
       lastTick = now;
-      const ambientGap = drawing.recent < SMOOTH_IDLE_UNDER ? 0 : AMBIENT_GAP - 1;
-      const gap = pace === "full" ? (half ? refresh() * 2 - 3 : 0) : Math.max(ambientGap, half ? refresh() * 2 - 3 : 0);
-      if (now - lastDrawn >= gap) {
+      // held to every `divisor`-th frame (3 ms early, as frames arrive a
+      // little unevenly)
+      const gap = activity.divisor > 1 ? (1000 * activity.divisor) / screenRate(idleGaps) - 3 : 0;
+      drewLastTick = false;
+      if (measuring > 0) measuring -= 1;
+      else if (now - lastDrawn >= gap) {
         lastDrawn = now;
-        invalidate();
+        drewLastTick = true;
+        // draw now, in this frame
+        const state = get();
+        if (state.internal.active) advance(now, true, state);
       }
-      frame = requestAnimationFrame(loop);
     };
+
+    // a new quality level brings its own picture size: back to the top of
+    // the ladder
+    const unsubscribeQuality = useWorld.subscribe((state, before) => {
+      if (state.quality !== before.quality || state.lean !== before.lean) {
+        drawing.full = null;
+        rung = 0;
+        probing = null;
+        probeWait = PROBE.first;
+        activity.divisor = 1;
+        activity.halfRate = false;
+      }
+    });
 
     const wake = () => {
       if (!frame) frame = requestAnimationFrame(loop);
@@ -247,8 +358,9 @@ export default function FrameGovernor() {
       window.removeEventListener("resize", input);
       document.removeEventListener("visibilitychange", input);
       unsubscribe();
+      unsubscribeQuality();
     };
-  }, [invalidate, gl, setDpr]);
+  }, [get, gl, setDpr]);
 
   return null;
 }

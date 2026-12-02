@@ -17,9 +17,10 @@ import { useWorld } from "../../lib/store";
 const offscreen = new WebGLRenderTarget(1, 1);
 
 // whether the real pictures are drawn into an off-screen buffer (the
-// effects at "high", atmosphere/Effects.tsx)
-function drawsOffscreen() {
-  return useWorld.getState().quality === "high";
+// effects at "high", or the smoothing buffer of a visit that began at
+// "high": atmosphere/Effects.tsx)
+function drawsOffscreen(gl: WebGLRenderer) {
+  return useWorld.getState().quality === "high" || !gl.getContextAttributes()?.antialias;
 }
 
 // A scene with the main scene's fog and sky light but no lights of its
@@ -38,7 +39,7 @@ function standIn(scene: Scene) {
 // parallel compiling), for the way it will really be drawn
 export async function compileFor(gl: WebGLRenderer, object: Object3D, camera: Camera, scene: Scene) {
   const before = gl.getRenderTarget();
-  if (drawsOffscreen()) gl.setRenderTarget(offscreen);
+  if (drawsOffscreen(gl)) gl.setRenderTarget(offscreen);
   // compile() itself runs at once; only the waiting is asynchronous
   const ready = gl.compileAsync(object, camera, object === scene ? null : standIn(scene));
   gl.setRenderTarget(before);
