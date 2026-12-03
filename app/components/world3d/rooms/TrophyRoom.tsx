@@ -2,7 +2,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { CatmullRomCurve3, ExtrudeGeometry, LatheGeometry, Shape, TubeGeometry, Vector2, Vector3, type Group, type Mesh } from "three";
+import { CatmullRomCurve3, ExtrudeGeometry, LatheGeometry, Shape, TubeGeometry, Vector2, Vector3, type Group, type Mesh, type PointLight } from "three";
 import { awards } from "../../../data/portfolio";
 import { useWorld } from "../../../lib/store";
 import { atmo } from "../atmosphere/state";
@@ -260,9 +260,13 @@ function Ropes({ posts }: { posts: [number, number][] }) {
   );
 }
 
+// where the cup's lamp is, beside the cup and turning with it
+const CUP_LAMP = new Vector3(0, 1.2, 1);
+
 // The egg: the big-eared cup rises out of the floor
 function BigCup() {
   const group = useRef<Group>(null);
+  const lamp = useRef<PointLight>(null);
   const show = useWorld((s) => s.show);
   const geometry = useMemo(() => new LatheGeometry(bigCupProfile(), 48), []);
   useEffect(() => () => geometry.dispose(), [geometry]);
@@ -274,21 +278,27 @@ function BigCup() {
     group.current.position.y += (target - group.current.position.y) * Math.min(1, dt * 2.2);
     group.current.rotation.y += dt * (active ? 1.2 : 0);
     group.current.visible = group.current.position.y > -1.3;
+    lamp.current?.position.copy(CUP_LAMP).applyEuler(group.current.rotation).add(group.current.position);
   });
 
+  // The lamp is never hidden with the cup, only dark while the cup is away:
+  // a lamp coming and going changes every shader in the room, and the
+  // room froze for a second or two when the egg began (Rooms.tsx, lightAlike)
   return (
-    <group ref={group} position={[0, -1.4, 1.6]} visible={false}>
-      <mesh geometry={geometry}>
-        <meshStandardMaterial {...SILVER_METAL} side={2} />
-      </mesh>
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * 0.36, 0.6, 0]} rotation={[0, 0, s * -0.1]}>
-          <torusGeometry args={[0.19, 0.022, 10, 28, Math.PI * 1.25]} />
-          <meshStandardMaterial {...SILVER_METAL} />
+    <>
+      <group ref={group} position={[0, -1.4, 1.6]} visible={false}>
+        <mesh geometry={geometry}>
+          <meshStandardMaterial {...SILVER_METAL} side={2} />
         </mesh>
-      ))}
-      <pointLight position={[0, 1.2, 1]} intensity={active ? 14 : 0} distance={6} color="#fff2d0" />
-    </group>
+        {[-1, 1].map((s) => (
+          <mesh key={s} position={[s * 0.36, 0.6, 0]} rotation={[0, 0, s * -0.1]}>
+            <torusGeometry args={[0.19, 0.022, 10, 28, Math.PI * 1.25]} />
+            <meshStandardMaterial {...SILVER_METAL} />
+          </mesh>
+        ))}
+      </group>
+      <pointLight ref={lamp} position={[0, -0.2, 2.6]} intensity={active ? 14 : 0} distance={6} color="#fff2d0" />
+    </>
   );
 }
 
@@ -311,8 +321,15 @@ export default function TrophyRoom() {
   return (
     <group>
       <hemisphereLight intensity={0.55} color="#fff1dc" groundColor="#1a140c" />
-      {places.map((p, i) => (
-        <pointLight key={i} position={[p.x, 2.85, p.z + 0.5]} intensity={9} distance={6} decay={1.6} color="#ffe6bd" />
+      {/* Over the cases, a lamp between each pair, twice as strong, a
+          little lower and further forward than the four it replaced (one
+          over each case), so that the awards' faces are lit as they were
+          (compared in the test pictures). Every room has at most four
+          lamps (Rooms.tsx, lightAlike); this one had six with the cup's,
+          and a room's first visit took about a second longer for each
+          lamp past four (2026-12-02). */}
+      {[0, 2].map((i) => (
+        <pointLight key={i} position={[(places[i].x + places[i + 1].x) / 2, 2.6, (places[i].z + places[i + 1].z) / 2 + 1.0]} intensity={17.6} distance={6} decay={1.6} color="#ffe6bd" />
       ))}
       <pointLight position={[0, 2.6, 4.5]} intensity={12} distance={14} decay={1.4} color="#ffe0b0" />
 

@@ -13,7 +13,7 @@ import "./atmosphere/grade";
 import Bowl, { stadium } from "./Bowl";
 import { preloadPeople } from "./rooms/clerk";
 import { preloadSurfaces } from "./rooms/surfaces";
-import { compileFor, ROOM_LIGHT_SIZE } from "./warm";
+import { compileFor, ROOM_LIGHT_SIZE, warmth } from "./warm";
 import CameraRig from "./camera/CameraRig";
 import Intro from "./camera/Intro";
 import Fireworks from "./eggs/Fireworks";
@@ -82,6 +82,8 @@ function WarmUp() {
         }
         compileFor(gl, scene, camera, scene)
           .then(() => {
+            // (the rooms can now be got ready ahead: rooms/Rooms.tsx)
+            warmth.stadium = true;
             // then the pictures, one per idle moment
             const textures = new Set<Texture>();
             scene.traverse((node) => {
@@ -136,6 +138,11 @@ function LoadWatcher() {
     let timer = 0;
     const report = () => {
       timer = 0;
+      // Not once the stadium is up and the bar gone: every change to the
+      // shared store sets the picture going for a moment (FrameGovernor.tsx),
+      // and a room built ahead while the picture rested woke it with each
+      // of its pictures loaded (2026-12-02)
+      if (useWorld.getState().worldReady) return;
       useWorld.getState().setLoadProgress(Math.min(1, useProgress.getState().progress / 100));
     };
     // The loaders report from the middle of React's own work, so the

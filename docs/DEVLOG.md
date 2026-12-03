@@ -561,3 +561,31 @@ Measured on this laptop (Intel Iris Xe, 1536 x 864 at 1.25):
 
 - Tried and left out: building the rooms ahead while the picture rested. It brought a first visit's curtain down to 1.1 to 1.6 s, but building a room takes the page away for 0.1 to 0.4 s at a time (measured, several times a room), and a visitor who moved just then saw the stadium freeze (the visit walk-through caught freezes of 0.7 to 1.1 s). A first visit still spends 1.5 to 2 s compiling the room's twenty or so shaders, which this graphics chip does largely one after another, behind the curtain.
 - New measuring figures: `__activity.lastWarm` (each step of the last room's getting ready) and `__activity.ladderLog` (the governor's last choices and why).
+
+### Rooms: lit alike, and got ready ahead while the picture stands still (2026-12-02)
+
+Ryan picked the next step from the summary page: a shorter first visit to a room. After the last change a room visited before opened in half a second, but a first visit kept the curtain drawn 2 to 3.5 s. Measured where that time went, the click to the curtain opening, a step at a time:
+
+- **Nearly all of it was the graphics chip compiling shaders**, about a tenth of a second each, largely one after another, and drawing the stadium at half rate while it does. A first visit compiled 19 to 24 shaders.
+- **No two rooms shared a shader.** three.js builds every shader for the number of lamps lighting it, and the rooms had two, three, four and six. Lit alike, the four rooms would need 29 shaders in all instead of 85, and after the first room each would need one to three of its own.
+- **Number 8's shaders were compiled on the spot**, one after another, in the first picture after the cut (up to 1.7 s of a frozen page behind the curtain). On Windows they cannot be finished in the background at all: the browser finishes a shader at its first draw for the form his bones come in.
+- A test showed that compiling in the background, with the stadium moving, halves its frame rate while it lasts. So getting rooms ready ahead can only happen while the picture stands still.
+
+What changed:
+- **Every room is lit alike** (`ROOM_LAMPS` in `warm.ts`, `lightAlike` in `rooms/Rooms.tsx`): one sky lamp and at most four lamps; a room with fewer is given spare ones, unlit. Each lamp past four made the first visit about a second longer (six lamps a room was tried: 4.1 to 5 s for the first room). The trophy room had six: its four lamps over the cases became two, one between each pair, lower, further forward and twice as strong, placed by comparing pictures until the awards were lit as before; and the lamp of the cup that rises in the Easter egg is never hidden now, only dark: a lamp coming and going made every shader in the room compile again, a freeze of a second or two as the egg began.
+- **Rooms are built ahead while the picture stands still** (`still` and `AHEAD` in `rooms/Rooms.tsx`): on the start screen, or once the picture rests. One room at a time, built by React in small slices (a transition), then compiled a part at a time with a stand-in for the rooms' lighting (`roomRig` in `warm.ts`), two shaders at a time, its pictures sent, and each kind of surface drawn once into a one-pixel picture nobody sees (`rehearse`, `rehearsalTarget`), so the browser finishes those shaders too. If the visitor moves, it stops between steps. (Building ahead was tried earlier the same day and left out, for freezes of 0.1 to 0.4 s when the visitor moved; built in slices, a few shaders at a time and only while the picture stands still, the worst left is a few slow frames, below.)
+- **Behind the curtain, on a visit to a room not ready**, each kind of surface is drawn out of sight as soon as its shader is ready (`drawAsReady`), so the browser's finishing of number 8's shaders goes on while the rest compile (without it, lit alike, the first room came out half a second slower than before); and parts that arrive late (the people, the signs once the font is in, number 8's own materials) are hidden until they are ready, not compiled on the spot.
+- Two things that would have spoilt building ahead: every change to the shared store sets the picture moving for 1.2 s, and the loading bar's figure was written with each picture a room loaded (`LoadWatcher` in `World3D.tsx` now stops once the stadium is up); and recolouring the people in the rooms took up to a third of a second at a stretch (`personPicture` in `rooms/clerk.ts`: the colour curves are now tables, the empty dots round a figure are skipped, and the work is done a few milliseconds at a time, except behind the curtain).
+
+Measured on this laptop (Intel Iris Xe, 1536 x 864 at 1.25), the old and new builds side by side, in turns; the laptop was hot after hours of tests, and the same room varied by a second from one try to the next:
+
+| curtain | before | after |
+|---|---|---|
+| first room, clicked straight in | 2.9 to 5.5 s | 2.0 to 3.4 s |
+| each room after the first, clicked straight in | 2.0 to 2.9 s | 0.6 to 1.0 s |
+| every room, after 8 s on the start screen | 2.2 to 3.2 s | 0.7 to 0.9 s (once the first room 2.2 s, the laptop hot and 8 s too short to finish it) |
+| every room, after the picture has rested | 2.1 to 3.3 s | 0.6 to 0.8 s |
+
+- A visitor who moves just as a room is being built ahead sees a few slow frames (the worst 83 ms), once.
+- The stadium is unchanged: `npm run measure` 55.6 to 60 pictures a second over the stadium, 60 in About.
+- New measuring figures: `__activity.lastWarm.ahead` (whether the last room shown had been built ahead).

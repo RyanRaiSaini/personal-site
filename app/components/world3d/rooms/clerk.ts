@@ -63,6 +63,23 @@ export type PersonLook = {
   trousers?: string; // left grey (as rendered) unless given
 };
 
+// The picture's colours to light (linear) and back, worked out once as
+// tables: two powers for every colour of every dot took a third of a
+// second at a stretch for a room's people (2026-12-02). Back from light
+// in BYTE_STEPS steps, within one shade of the exact sum.
+const BYTE_STEPS = 65535;
+let tables: { linear: Float32Array; bytes: Uint8Array } | null = null;
+function curves() {
+  if (!tables) {
+    const linear = new Float32Array(256);
+    for (let v = 0; v < 256; v++) linear[v] = Math.pow(v / 255, 2.2);
+    const bytes = new Uint8Array(BYTE_STEPS + 1);
+    for (let i = 0; i <= BYTE_STEPS; i++) bytes[i] = Math.round(255 * Math.pow(i / BYTE_STEPS, 1 / 2.2));
+    tables = { linear, bytes };
+  }
+  return tables;
+}
+
 export async function personPicture({ sheet = "crowd", man, pose = POSE.sit, shirt, skin = 0.25, hair, trousers }: PersonLook): Promise<Texture> {
   const [picture, parts] = await load(sheet);
   const cellW = picture.width / COLUMNS[sheet];
@@ -89,18 +106,35 @@ export async function personPicture({ sheet = "crowd", man, pose = POSE.sit, shi
   const hairColour = hair ? new Color(hair).convertSRGBToLinear() : null;
   const legs = trousers ? new Color(trousers).convertSRGBToLinear() : null;
   const legsRGB = legs ? [legs.r, legs.g, legs.b].map((v) => Math.min(1.6, v * 1.45)) : null;
-  const toLinear = (v: number) => Math.pow(v / 255, 2.2);
-  const toByte = (v: number) => Math.round(255 * Math.pow(Math.min(1, v), 1 / 2.2));
+  const hairRGB = hairColour ? [hairColour.r, hairColour.g, hairColour.b] : null;
+  const { linear, bytes } = curves();
+  const toByte = (v: number) => bytes[Math.round(Math.min(1, v) * BYTE_STEPS)];
+  // A few milliseconds at a time, the page free in between: a room's
+  // people took the page away for up to a fifth of a second at a stretch
+  // (2026-12-02), seen as a freeze if a room was being built ahead just
+  // as the visitor moved. Not while the curtain is drawn, though: then
+  // the visitor is waiting for them, and nobody sees a frame held up.
+  const waitedFor = () => {
+    const state = useWorld.getState();
+    return state.curtain || state.warming;
+  };
+  let slice = performance.now();
   for (let i = 0; i < px.length; i += 4) {
+    if ((i & 16383) === 0 && performance.now() - slice > 6 && !waitedFor()) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      slice = performance.now();
+    }
+    // (the empty dots round the figure stay empty)
+    if (px[i + 3] === 0) continue;
     const r = where[i] / 255;
     const g = where[i + 1] / 255;
     const b = where[i + 2] / 255;
     // blue: full for trousers, half for hair
-    const isHair = hairColour && b > 0.55 && b < 0.85 ? 1 : 0;
-    const shade = 0.3 * toLinear(px[i]) + 0.59 * toLinear(px[i + 1]) + 0.11 * toLinear(px[i + 2]);
+    const isHair = hairRGB && b > 0.55 && b < 0.85;
+    const shade = 0.3 * linear[px[i]] + 0.59 * linear[px[i + 1]] + 0.11 * linear[px[i + 2]];
     for (let c = 0; c < 3; c++) {
-      let lin = toLinear(px[i + c]) * (1 + (shirtRGB[c] - 1) * r) * (1 + (skinRGB[c] - 1) * g);
-      if (isHair && hairColour) lin = [hairColour.r, hairColour.g, hairColour.b][c] * (0.6 + 2.2 * shade);
+      let lin = linear[px[i + c]] * (1 + (shirtRGB[c] - 1) * r) * (1 + (skinRGB[c] - 1) * g);
+      if (isHair) lin = hairRGB[c] * (0.6 + 2.2 * shade);
       else if (legsRGB && b > 0.85) lin *= legsRGB[c];
       px[i + c] = toByte(lin);
     }

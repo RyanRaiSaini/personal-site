@@ -26,11 +26,12 @@ export const activity = {
   halfRate: false,
   // pictures drawn a second in the last stretch at full rate (for measuring)
   drawRate: 0,
-  // the last room made ready behind the curtain: ms compiling its shaders,
-  // pictures sent to the graphics chip and the ms that took, kinds of
-  // surface shown and the ms that took (rooms/Rooms.tsx; for measuring)
-  // and, once shown, ms until it was ready and the shader count before and after showing it
-  lastWarm: null as null | { compileMs: number; textures: number; textureMs: number; groups: number; revealMs: number; shownMs: number; shadersBefore: number; shadersAfter: number },
+  // the last room made ready behind the curtain: whether it was built
+  // ahead, ms compiling its shaders, pictures sent to the graphics chip and
+  // the ms that took, kinds of surface shown and the ms that took
+  // (rooms/Rooms.tsx; for measuring) and, once shown, ms until it was ready
+  // and the shader count before and after showing it
+  lastWarm: null as null | { ahead: boolean; compileMs: number; textures: number; textureMs: number; groups: number; revealMs: number; shownMs: number; shadersBefore: number; shadersAfter: number },
   // the frame governor's last few choices, and why (for measuring)
   ladderLog: [] as string[],
 };
