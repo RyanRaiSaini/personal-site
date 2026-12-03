@@ -589,3 +589,10 @@ Measured on this laptop (Intel Iris Xe, 1536 x 864 at 1.25), the old and new bui
 - A visitor who moves just as a room is being built ahead sees a few slow frames (the worst 83 ms), once.
 - The stadium is unchanged: `npm run measure` 55.6 to 60 pictures a second over the stadium, 60 in About.
 - New measuring figures: `__activity.lastWarm.ahead` (whether the last room shown had been built ahead).
+
+### Ryan's answers on the open calls (2026-12-03)
+
+Ryan went through the calls made on his behalf on 2026-11-23 and since:
+
+- Kept as they are: the "Season stats" numbers in the ticket office; the short names on the trophy-room plaques and its subtitle "Scholarships · Awards · Service"; the fireworks Easter egg saying "What a night!" (no opinion either way); his own figure (skin tone, goatee and build); and the trophy room's two lamps over the cases (2026-12-02).
+- Changed: the dressing-room carpet is blank, the "RS" taken off (`carpetTexture` in `rooms/DressingRoom.tsx`).

@@ -369,9 +369,9 @@ function BallBag({ x, z }: { x: number; z: number }) {
   );
 }
 
-// The round carpet in the middle: white, with a navy ring, gold rings
-// and my initials
-function carpetTexture(family: string | null) {
+// The round carpet in the middle: white, with a navy ring and gold rings,
+// and nothing written on it (Ryan asked for it blank, 2026-12-03)
+function carpetTexture() {
   return canvasTexture(
     1024,
     1024,
@@ -393,13 +393,6 @@ function carpetTexture(family: string | null) {
         ctx.arc(w / 2, h / 2, r, 0, Math.PI * 2);
         ctx.stroke();
       }
-      if (family) {
-        ctx.fillStyle = NAVY;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.font = `800 230px ${family}`;
-        ctx.fillText("RS", w / 2, h / 2 + 12);
-      }
     },
     { repeat: false },
   );
@@ -415,7 +408,7 @@ const STAFF: Fan[] = [
 
 export default function DressingRoom() {
   const family = useDisplayFont();
-  const carpet = useMemo(() => carpetTexture(family), [family]);
+  const carpet = useMemo(() => carpetTexture(), []);
   useEffect(() => () => carpet.dispose(), [carpet]);
   // the carpet: the drawing above on a real woven surface
   const weave = useSurface("fabric", { repeat: [6, 6], bumps: 0.5 });
