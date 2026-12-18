@@ -26,10 +26,10 @@ export type ResumeSection = {
 export const resume = {
   name: "Ryan Rai Saini",
   contact: [
-    { text: "ryansinquires@gmail.com", href: "mailto:ryansinquires@gmail.com" },
-    { text: "github.com/RyanRaiSaini", href: "https://github.com/RyanRaiSaini" },
+    { text: "ryanraisaini.com", href: "https://www.ryanraisaini.com" },
     { text: "linkedin.com/in/ryanraisaini", href: "https://www.linkedin.com/in/ryanraisaini" },
-    { text: "Brampton, ON", href: "" },
+    { text: "github.com/RyanRaiSaini", href: "https://github.com/RyanRaiSaini" },
+    { text: "ryansinquires@gmail.com", href: "mailto:ryansinquires@gmail.com" },
   ],
   sections: [
     {
@@ -37,10 +37,12 @@ export const resume = {
       entries: [
         {
           title: "University of Waterloo",
-          date: "Waterloo, ON",
+          date: "Expected: Fall 2031",
           subtitle: "Honours Bachelor of Mathematics",
-          location: "Expected Completion: Fall 2031",
-          bullets: [],
+          location: "Waterloo, ON",
+          bullets: [
+            "**Relevant Coursework:** Designing Functional Programs, Algebra, Calculus 1, Microeconomics",
+          ],
         },
       ],
     },
@@ -48,26 +50,24 @@ export const resume = {
       heading: "Experience",
       entries: [
         {
-          title: "AI Data Engineer Intern (BHive)",
-          date: "June 2026 – August 2026",
-          subtitle: "City of Brampton, Economic Development Office",
-          location: "Brampton, ON",
+          title: "AI Data Engineer Intern · BHive, City of Brampton · Brampton, ON",
+          date: "Jun. 2026 – Aug. 2026",
+          subtitle: "",
+          location: "",
           bullets: [
-            "Developed an AI-assisted research and filtering workflow using Python, Java and Excel to screen **6,000+** Brampton companies and identify prospects aligned with BHive projects and sales priorities",
-            "Structured company research into a shared registry with industry, estimated headcount, revenue and sources, letting team members filter prospects and build project-specific outreach lists",
-            "Evaluated technology vendors across construction, healthcare, manufacturing and trucking; supported exploratory discussions with **Procore, Rockwell Automation and SOTI** through research, demos and follow-ups",
-            "Created a personalized email outreach program sending **300+ emails** and supported onboarding for **50+ startups**, coordinating introductions, follow-ups and program information",
+            "Built an AI-assisted research and filtering pipeline in **Python**, Java and Excel that screened **6,000+** Brampton companies and surfaced prospects aligned with BHive projects and sales priorities",
+            "Structured the research into a shared registry (industry, headcount, revenue, sources) so the team could filter prospects and build project-specific outreach lists",
+            "Evaluated technology vendors across construction, healthcare, manufacturing and trucking, supporting discussions with **Procore, Rockwell Automation and SOTI**; ran **300+** personalized outreach emails and onboarding for **50+ startups**",
           ],
         },
         {
-          title: "Logistics & Operations (Permanent Part-Time)",
-          date: "October 2024 – Present",
-          subtitle: "Bleeding Disorders Canada",
-          location: "Ontario",
+          title: "Logistics & Operations (Part-Time) · Bleeding Disorders Canada · Ontario",
+          date: "Oct. 2024 – Present",
+          subtitle: "",
+          location: "",
           bullets: [
-            "Coordinated large-scale community events, including the “Just the Dads” weekend for **50+** families, managing logistics and allocating **$7,500** in funding from **Bayer, Pfizer** and local nonprofits",
-            "Wrote and distributed website articles and community stories, translating organizational initiatives into clear, engaging content for over **150** families and sponsors",
-            "Produced marketing materials and public calls for **125+** vendors; coordinated sponsor communications and sponsorship arrangements to connect community programs with external partners",
+            "Coordinated community events including the “Just the Dads” weekend for **50+** families, managing logistics and allocating **$7,500** in funding from **Bayer, Pfizer** and local nonprofits",
+            "Wrote website articles and produced marketing materials and public calls for **125+** vendors, coordinating sponsor communications for **150+** families and partners",
           ],
         },
       ],
@@ -76,14 +76,24 @@ export const resume = {
       heading: "Projects",
       entries: [
         {
-          title: "Empyrean | Python, PyTorch, YOLO11, MediaPipe, OpenCV, Grok Vision, FastAPI",
-          date: "November 2026",
-          subtitle: "HackUMass XIV, 36-hour in-person hackathon",
-          location: "Amherst, MA",
+          title: "Ten Deep | TypeScript, React Native, Expo, Python, Upstash Redis, Vercel",
+          date: "Nov. 2026 – Present",
+          subtitle: "",
+          location: "",
           bullets: [
-            "Led a team of four to build **AI-powered smart glasses** for blind and low-vision users that track the wearer’s fingertips and announce exactly what they touch, down to the brand (“Heinz ketchup”, not “bottle”)",
-            "Architected a **10-module real-time vision pipeline**; fine-tuned YOLO11 on 8 custom objects to **0.885 mAP50** and reached **90% brand-level accuracy** (54/60) at a **435 ms** median naming time with Grok Vision",
-            "Shipped **25,000+ lines** of Python across **210+ commits** and **32 merged PRs**, backed by **330+ automated tests**; delivered the entire final pitch to the **SpaceX** and **Gemini** track judges",
+            "Designed and launched an NBA draft-and-simulation game that reached a peak of **350+ players**, built on **20,000+ real player-seasons** (1957–2026) with real contracts and an 82-game season engine",
+            "Built a **Python** data pipeline that fits every player’s rating to real Basketball-Reference statistics and honours (usage, win shares, All-NBA), keeping 2026–27 rosters current",
+            "Shipped live multiplayer draft rooms for up to **8 players** that stay in sync in under a second (**800 ms** updates on a shared server clock), backed by **700+ automated tests** and released in **11 languages**",
+          ],
+        },
+        {
+          title: "Empyrean | Python, PyTorch, YOLO11, MediaPipe, OpenCV, Grok Vision, FastAPI",
+          date: "Nov. 2026",
+          subtitle: "",
+          location: "",
+          bullets: [
+            "Led a team of four at HackUMass XIV to build **AI-powered smart glasses** for blind and low-vision users that name what the wearer touches down to the brand; won the **SpaceXSI “Hackathon A-Team”** prize",
+            "Architected a **10-module real-time vision pipeline**; fine-tuned YOLO11 to **0.885 mAP50** and reached **90% brand-level accuracy** at a **435 ms** median response, across **25,000+ lines** and **330+ tests**",
           ],
         },
       ],
@@ -92,23 +102,22 @@ export const resume = {
       heading: "Leadership",
       entries: [
         {
-          title: "Youth Advisory Board Member",
-          date: "August 2026 – Present",
-          subtitle: "Make-A-Wish Canada, STARboard",
-          location: "Toronto, ON",
+          title: "Youth Advisory Board Member · Make-A-Wish Canada · Toronto, ON",
+          date: "Aug. 2026 – Present",
+          subtitle: "",
+          location: "",
           bullets: [
-            "Selected to represent youth wish recipients on Make-A-Wish Canada’s national advisory board, speaking with **100+ sponsors** and contributing to fundraising events that raised **$50,000+** for wishes",
-            "Selected for a Make-A-Wish experience at NBA All-Star 2026, interviewing **Kevin Durant, Shai Gilgeous-Alexander, Adam Silver** and **Magic Johnson**, and published a first-person story on sports inclusion for Hemophilia Ontario",
+            "Represent youth wish recipients on Make-A-Wish Canada’s national advisory board (STARboard), speaking with **100+ sponsors** and supporting fundraising events that raised **$50,000+** for wishes",
+            "Selected for a Make-A-Wish experience at NBA All-Star 2026 in Los Angeles, interviewing **Kevin Durant, Shai Gilgeous-Alexander, Adam Silver** and **Magic Johnson** for a published story on sports inclusion",
           ],
         },
       ],
     },
   ] as ResumeSection[],
   skills: [
-    { label: "Languages", value: "Python, Java, TypeScript, HTML/CSS, Racket" },
-    { label: "Frameworks & Libraries", value: "PyTorch, Ultralytics YOLO, OpenCV, MediaPipe, FastAPI, React, Next.js, pandas" },
-    { label: "Tools & Platforms", value: "Git/GitHub, Vercel, Cursor, Claude Code, Codex, Roboflow, Excel, Power BI, Adobe CC" },
-    { label: "Coursework", value: "Designing Programs (CS135), Algebra (MATH135), Calculus 1 (MATH137), Microeconomics (EC120)" },
+    { label: "Languages", value: "Python, TypeScript, JavaScript, Java, HTML/CSS, Racket" },
+    { label: "Frameworks & Libraries", value: "React, React Native, Next.js, FastAPI, PyTorch, Ultralytics YOLO, OpenCV, pandas, Vitest, Playwright" },
+    { label: "Tools & Platforms", value: "Git/GitHub, Vercel, Upstash Redis, Claude Code, Cursor, Excel, Power BI, Adobe CC" },
     { label: "Awards", value: "John Plater Scholarship ($8,000), President’s Scholarship of Distinction ($4,000), Leader of Tomorrow Canada Hemophilia Award" },
   ],
   pdf: {

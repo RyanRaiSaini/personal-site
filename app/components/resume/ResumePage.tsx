@@ -37,12 +37,21 @@ export default function ResumePage() {
           <section key={section.heading}>
             <h3 className="resume-heading">{section.heading}</h3>
             {section.entries.map((entry) => {
-              const [main, ...rest] = entry.title.split(" | ");
+              // "Role · Company · Place" (the company italic), or "Project | tools"
+              const dotted = entry.title.split(" · ");
+              const [main, ...rest] = dotted.length > 1 ? [dotted[0]] : entry.title.split(" | ");
               return (
                 <div key={entry.title} className="resume-entry">
                   <div className="resume-row">
                     <p>
                       <strong>{main}</strong>
+                      {dotted.length > 1 &&
+                        dotted.slice(1).map((piece, i) => (
+                          <span key={piece}>
+                            {" · "}
+                            {i === 0 ? <em>{piece}</em> : piece}
+                          </span>
+                        ))}
                       {rest.length > 0 && (
                         <>
                           {" | "}
@@ -52,14 +61,16 @@ export default function ResumePage() {
                     </p>
                     <p>{entry.date}</p>
                   </div>
-                  <div className="resume-row resume-small">
-                    <p>
-                      <em>{entry.subtitle}</em>
-                    </p>
-                    <p>
-                      <em>{entry.location}</em>
-                    </p>
-                  </div>
+                  {(entry.subtitle || entry.location) && (
+                    <div className="resume-row resume-small">
+                      <p>
+                        <em>{entry.subtitle}</em>
+                      </p>
+                      <p>
+                        <em>{entry.location}</em>
+                      </p>
+                    </div>
+                  )}
                   {entry.bullets.length > 0 && (
                     <ul>
                       {entry.bullets.map((bullet) => (

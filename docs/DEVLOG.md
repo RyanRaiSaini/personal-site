@@ -613,3 +613,12 @@ Ryan could not get into the 3D tour on his laptop: the site opened on the match 
 - In the Vercel project, `www.ryanraisaini.com` is the main address and `ryanraisaini.com` redirects to it (308).
 - `profile.siteUrl` is now `https://www.ryanraisaini.com`, so the sitemap, robots file, link previews and `/api/about` use it. The README and the examples in `scripts/shots.mjs` and `scripts/measure.mjs` point to it too.
 - `ryansaini.vercel.app` and `personal-site-olive-tau.vercel.app` still work.
+
+### The résumé in a new layout, and tailored versions (2026-12-18)
+
+- Ryan asked for his résumé to follow a friend's (the same LaTeX template, laid out a little differently), with his website at the top and Ten Deep added.
+- **The header** now reads: ryanraisaini.com | LinkedIn | GitHub | email. "Brampton, ON" came off to make room.
+- **Entries are one line**, "Role · *Company* · Place" with the date on the right, as in the friend's. The renderer and the page both read the " · " form (`scripts/resume-pdf.mjs`, `ResumePage.tsx`); an entry with no subtitle or location is drawn as one line. Coursework moved from the skills to a bullet under Education.
+- **Ten Deep** joins the projects. Its numbers come from its code (20,000+ player-seasons, 700+ tests, 11 languages, live rooms for up to 8 kept in sync by 800 ms updates, ratings fitted to Basketball-Reference) and from Ryan (a peak of 350+ players).
+- **Tailored versions** for applications: `app/data/resumeVersions.ts` (data, product, software, AI, QA and Fanatics). `npm run resumes:tailored` writes them to `resumes-out/`, which git ignores; the site never shows them. The PDF drawing moved to `scripts/resume-pdf.mjs`, shared by both builds.
+- The ticket office's picture of the résumé was taken again (`npm run resume:image`).

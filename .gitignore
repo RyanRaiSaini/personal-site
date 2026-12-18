@@ -52,3 +52,6 @@ next-env.d.ts
 # Blender scratch files
 __pycache__/
 *.blend1
+
+# tailored résumés (npm run resumes:tailored)
+/resumes-out/
