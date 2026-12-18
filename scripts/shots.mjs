@@ -5,7 +5,7 @@
 //   npm run shots -- <address> <folder> [name,name,...]
 //
 //   npm run shots -- http://localhost:3000 docs/redesign/after
-//   npm run shots -- https://ryansaini.vercel.app docs/redesign/before first-view,goal
+//   npm run shots -- https://www.ryanraisaini.com docs/redesign/before first-view,goal
 //
 // It drives a copy of Chrome or Edge that is already installed, with
 // no window. Each scene shot parks the camera at a fixed spot (the

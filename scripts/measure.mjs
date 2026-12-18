@@ -4,7 +4,7 @@
 //   npm run measure -- <address> [seconds per reading]
 //
 //   npm run measure -- http://localhost:3000
-//   npm run measure -- https://ryansaini.vercel.app 8
+//   npm run measure -- https://www.ryanraisaini.com 8
 //
 // It opens the site with no window, in a copy of Chrome or Edge that is
 // already installed, and reads for each situation:

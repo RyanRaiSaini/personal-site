@@ -112,7 +112,7 @@ export const profile = {
   resumeUrl: "/resume/Ryan-Saini-Resume.pdf",
   siteRepoUrl: "https://github.com/RyanRaiSaini/personal-site",
   // The address the site is served from (used for link previews and the sitemap)
-  siteUrl: "https://ryansaini.vercel.app",
+  siteUrl: "https://www.ryanraisaini.com",
 } as const;
 
 // ------------------------------------------------------------------

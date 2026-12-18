@@ -606,3 +606,10 @@ Ryan could not get into the 3D tour on his laptop: the site opened on the match 
 - **Now:** a visitor who would have had the tour is told on arrival, in a note at the top of the match view, that the browser's 3D graphics are off and that restarting the browser or turning on hardware acceleration usually brings them back. The "3D tour" and "Enter the 3D stadium" buttons check for WebGL first and show the note instead of bouncing (`enterTour` in `app/lib/view.ts`). If the 3D world itself stops with an error, the fallback to the match view says so too. The note closes with its own button.
 - Checked in Chrome with WebGL switched off, with the 3D world made to fail as it starts, and in a normal Chrome (no note).
 
+
+### The new address: ryanraisaini.com (2026-12-18)
+
+- Ryan bought `ryanraisaini.com` on Cloudflare (renews each December). In Cloudflare's DNS, an A record for `@` points to `76.76.21.21` and a CNAME for `www` to `cname.vercel-dns.com`, both DNS only (grey cloud), so Vercel issues the certificate.
+- In the Vercel project, `www.ryanraisaini.com` is the main address and `ryanraisaini.com` redirects to it (308).
+- `profile.siteUrl` is now `https://www.ryanraisaini.com`, so the sitemap, robots file, link previews and `/api/about` use it. The README and the examples in `scripts/shots.mjs` and `scripts/measure.mjs` point to it too.
+- `ryansaini.vercel.app` and `personal-site-olive-tau.vercel.app` still work.
