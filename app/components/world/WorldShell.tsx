@@ -14,6 +14,7 @@ import LiveData from "./LiveData";
 import ShowOverlay from "./ShowOverlay";
 import SoundEngine from "./SoundEngine";
 import Tags from "./Tags";
+import TourNotice from "./TourNotice";
 
 // ------------------------------------------------------------------
 // The page shell around the 3D world. It decides whether this visitor
@@ -33,7 +34,8 @@ const WARM_MAX = 4000;
 const SLOW_MS = 12_000;
 
 // If the 3D world breaks (no graphics memory, a file that will not
-// load), the visitor gets the flat match view instead of a blank page
+// load), the visitor gets the flat match view instead of a blank page,
+// with a note saying so (TourNotice.tsx)
 class WorldBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
 
@@ -42,6 +44,7 @@ class WorldBoundary extends Component<{ children: ReactNode }, { failed: boolean
   }
 
   componentDidCatch() {
+    useWorld.getState().setNoTour("failed");
     useWorld.getState().setMode("flat");
   }
 
@@ -104,6 +107,8 @@ export default function WorldShell() {
     const canTour = hasWebGL();
     const wantsTour = view === "tour" || (view !== "match" && !isPhone());
     store.setMode(canTour && wantsTour ? "tour" : "flat");
+    // a visitor who would have had the tour is told why they have not
+    if (wantsTour && !canTour) store.setNoTour("off");
 
     return () => {
       motion.removeEventListener("change", syncMotion);
@@ -257,6 +262,7 @@ export default function WorldShell() {
           </button>
         </div>
       )}
+      <TourNotice />
       <ShowOverlay />
       <SoundEngine />
       <div className="curtain" data-drawn={curtain} aria-hidden="true" />

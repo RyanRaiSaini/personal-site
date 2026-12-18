@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { profile } from "../../data/portfolio";
 import { useWorld } from "../../lib/store";
+import { enterTour } from "../../lib/view";
 import { places, sectionForPath, type SectionId } from "../../sections/registry";
 import EggList from "./EggList";
 import PlaceIcon from "./PlaceIcon";
@@ -93,15 +94,15 @@ export default function SiteHeader() {
   const toggleSound = () => useWorld.getState().setSound(!sound);
 
   const switchView = () => {
-    const next = inMatch ? "tour" : "match";
+    // (into the tour only if this browser can draw it: lib/view.ts)
+    if (inMatch) return enterTour((href) => router.push(href));
     try {
-      localStorage.setItem("view", next);
+      localStorage.setItem("view", "match");
     } catch {
       // Not remembered in private browsing
     }
-    useWorld.getState().setMode(next === "match" ? "flat" : "tour");
-    if (next === "match") router.push(current && current.id !== "home" ? `/match#${current.id}` : "/match");
-    else router.push("/");
+    useWorld.getState().setMode("flat");
+    router.push(current && current.id !== "home" ? `/match#${current.id}` : "/match");
   };
 
   return (

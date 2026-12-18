@@ -29,6 +29,11 @@ export type Show =
 // "pending" is the moment before the page has looked at the device.
 export type Mode = "pending" | "tour" | "flat";
 
+// Why the 3D tour could not open, for the note in the match view:
+// "off", the browser has no 3D graphics right now; "failed", the 3D
+// world stopped with an error. Null when there is nothing to say.
+export type NoTour = "off" | "failed" | null;
+
 // A show as it is asked for; the store stamps the start time itself
 export type ShowRequest =
   // `corner`: for number 8's project replays, which corner of the net (players/shows.ts)
@@ -39,6 +44,7 @@ export type ShowRequest =
 
 type State = {
   mode: Mode;
+  noTour: NoTour;
   // The section the 3D world is showing. It trails the address bar by
   // a moment when the view has to cut to a room.
   section: SectionId;
@@ -96,6 +102,7 @@ type State = {
   selection: Record<string, string | number | null>;
 
   setMode: (mode: Mode) => void;
+  setNoTour: (noTour: NoTour) => void;
   setSection: (section: SectionId, cut?: boolean) => void;
   setCurtain: (curtain: boolean) => void;
   setWarming: (warming: boolean) => void;
@@ -125,6 +132,7 @@ type State = {
 
 export const useWorld = create<State>((set, get) => ({
   mode: "pending",
+  noTour: null,
   section: "home",
   cuts: 0,
   curtain: false,
@@ -160,6 +168,7 @@ export const useWorld = create<State>((set, get) => ({
   setMode: (mode) => {
     if (get().mode !== mode) set({ mode });
   },
+  setNoTour: (noTour) => set({ noTour }),
   setSection: (section, cut = false) => set({ section, cuts: get().cuts + (cut ? 1 : 0) }),
   setCurtain: (curtain) => set({ curtain }),
   setWarming: (warming) => set({ warming }),

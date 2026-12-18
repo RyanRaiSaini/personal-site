@@ -596,3 +596,13 @@ Ryan went through the calls made on his behalf on 2026-11-23 and since:
 
 - Kept as they are: the "Season stats" numbers in the ticket office; the short names on the trophy-room plaques and its subtitle "Scholarships · Awards · Service"; the fireworks Easter egg saying "What a night!" (no opinion either way); his own figure (skin tone, goatee and build); and the trophy room's two lamps over the cases (2026-12-02).
 - Changed: the dressing-room carpet is blank, the "RS" taken off (`carpetTexture` in `rooms/DressingRoom.tsx`).
+
+### When the 3D tour can't open, the match view says why (2026-12-18)
+
+Ryan could not get into the 3D tour on his laptop: the site opened on the match view, and "3D tour" flashed the stadium's page and went straight back. His iPad was fine.
+
+- **The cause was his Chrome, not the site.** Chrome had been open since 2026-12-11. On 2026-12-12 at 22:33, as the laptop woke from sleep, its graphics process restarted with graphics switched off (`--use-gl=disabled`), and Chrome keeps it so until it is restarted. WebGL was missing on every site, example.com included. A fresh Chrome on the same laptop opened the tour normally (about 18 s on a first visit).
+- **What the site did wrong:** with no WebGL it quietly chose the match view, and "3D tour" tried, failed, and dropped the visitor back with no word of why. A recruiter in the same state would think the site broken.
+- **Now:** a visitor who would have had the tour is told on arrival, in a note at the top of the match view, that the browser's 3D graphics are off and that restarting the browser or turning on hardware acceleration usually brings them back. The "3D tour" and "Enter the 3D stadium" buttons check for WebGL first and show the note instead of bouncing (`enterTour` in `app/lib/view.ts`). If the 3D world itself stops with an error, the fallback to the match view says so too. The note closes with its own button.
+- Checked in Chrome with WebGL switched off, with the 3D world made to fail as it starts, and in a normal Chrome (no note).
+

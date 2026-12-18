@@ -760,6 +760,15 @@ export const shell = {
   loadingSlow: "Taking a while? Everything here is in the flat view too.",
   openFlat: "Open the flat view",
   skipIntro: "Skip the walk-out",
+  // shown in the match view when the 3D tour cannot open: the browser has
+  // its 3D graphics switched off (a laptop woken from sleep can leave
+  // Chrome that way until it restarts), or the 3D stopped with an error
+  noTour: {
+    title: "The 3D tour can't open",
+    off: "This browser has its 3D graphics switched off right now. Restarting the browser, or turning on hardware acceleration in its settings, usually brings them back. Everything is here in the match view in the meantime.",
+    failed: "The 3D stadium stopped working in this browser. Reloading the page or restarting the browser usually fixes it. Everything is here in the match view in the meantime.",
+    close: "Close this note",
+  },
 };
 
 // ------------------------------------------------------------------
