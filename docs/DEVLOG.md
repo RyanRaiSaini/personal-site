@@ -612,6 +612,7 @@ Ryan could not get into the 3D tour on his laptop: the site opened on the match 
 - Ryan bought `ryanraisaini.com` on Cloudflare (renews each December). In Cloudflare's DNS, an A record for `@` points to `76.76.21.21` and a CNAME for `www` to `cname.vercel-dns.com`, both DNS only (grey cloud), so Vercel issues the certificate.
 - In the Vercel project, `www.ryanraisaini.com` is the main address and `ryanraisaini.com` redirects to it (308).
 - `profile.siteUrl` is now `https://www.ryanraisaini.com`, so the sitemap, robots file, link previews and `/api/about` use it. The README and the examples in `scripts/shots.mjs` and `scripts/measure.mjs` point to it too.
+- The old addresses, `ryansaini.vercel.app` and `personal-site-olive-tau.vercel.app` (Vercel's first address for the project), redirect to `www.ryanraisaini.com` (308, keeping the path). This is set on each domain in the Vercel project, not in the code.
 - `ryansaini.vercel.app` and `personal-site-olive-tau.vercel.app` still work.
 
 ### The résumé in a new layout, and tailored versions (2026-12-18)
