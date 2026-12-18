@@ -202,30 +202,50 @@ export function makeVersions(resume: Resume): Record<VersionId, Resume> {
       ],
     ),
 
-    // Fanatics: product, sports and collectibles. The NBA Cares line is
-    // Ryan's own account of All-Star 2026.
+    // Fanatics: product, sports and collectibles (Card Tech and the
+    // trading-card product team). Product evidence comes from Ten Deep's
+    // idea board (src/outreach), analytics (api/metrics.ts) and card
+    // images (api/pull.ts). The NBA Cares line is Ryan's own account of
+    // All-Star 2026.
     fanatics: build(
       [
         {
           heading: "Projects",
-          entries: [tenDeep(tools.general, [B.tdLaunch, B.tdCards, B.tdProduct, B.tdLive]), empyrean([B.empLead, B.empPipeline])],
+          entries: [
+            tenDeep("Product lead · TypeScript, React Native, Python, Vercel", [
+              "Launched an NBA draft-and-simulation game that reached a peak of **350+ players**, built on **20,000+ real player-seasons** with real contracts; own the roadmap end to end, from discovery and specs to testing, launch and App Store preparation",
+              "Run discovery from a scored idea board: each feature written as **problem, user, evidence, assumptions and a measurable success metric**, then prioritized by value and shareability (e.g. a fair-challenge mode giving every challenger identical opponents)",
+              "Designed a **digital collectible card** system: **6 rarity tiers × 7 finishes** with **published pull odds**, duplicate level-ups, and server-rendered card images so every pull unfurls as a card in Messages, Discord and X",
+              "Built privacy-first **product analytics** (unique daily players, runs and shares by type, no personal data) to measure each launch; direct development with AI coding agents, writing specs and acceptance criteria behind **700+ automated tests**",
+            ]),
+            empyrean([B.empLead]),
+          ],
         },
-        { heading: "Experience", entries: [bhive([B.bhivePipeline, B.bhiveVendors]), bdc([B.bdcEvents])] },
         {
           heading: "Leadership",
           entries: [
             makeAWish([
               "Supported **Fanatics** and **NBA Cares** youth programming at NBA All-Star 2026 in Los Angeles with Make-A-Wish, helping run sporting events for **500+ kids**",
-              B.wishAllStar,
-              B.wishBoard,
+              "Interviewed **Kevin Durant, Shai Gilgeous-Alexander, Adam Silver** and **Magic Johnson** at All-Star 2026 for a published story on sports inclusion",
+              "Represent youth wish recipients on Make-A-Wish Canada’s national advisory board, speaking with **100+ sponsors** and supporting events that raised **$50,000+**",
             ]),
+          ],
+        },
+        {
+          heading: "Experience",
+          entries: [
+            bhive([
+              B.bhivePipeline,
+              "Ran product evaluations of technology vendors (**Procore, Rockwell Automation, SOTI**) through research, demos and follow-ups, comparing fit for local companies",
+            ]),
+            bdc([B.bdcEvents]),
           ],
         },
       ],
       [
-        { label: "Product", value: "Discovery and specs, prioritization, user feedback, product analytics, launch, AI-assisted development" },
+        { label: "Product", value: "Discovery, specs, prioritization, success metrics, product analytics, launch, AI-assisted development" },
+        { label: "Collectibles & Sports", value: "Card rarity, finishes and pull-odds design; NBA rosters and contracts (1957–2026)" },
         { label: "Technical", value: "Python, TypeScript, React, React Native, Next.js, FastAPI, Git/GitHub, Vercel" },
-        { label: "Sports", value: "NBA rosters and contracts (1957–2026), trading-card rarity and pack design" },
       ],
     ),
   };
