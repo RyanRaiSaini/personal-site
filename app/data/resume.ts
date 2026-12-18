@@ -37,7 +37,7 @@ export const resume = {
       entries: [
         {
           title: "University of Waterloo",
-          date: "Expected: Fall 2031",
+          date: "Expected: 2030",
           subtitle: "Honours Bachelor of Mathematics",
           location: "Waterloo, ON",
           bullets: [

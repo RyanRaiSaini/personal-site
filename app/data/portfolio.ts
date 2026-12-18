@@ -129,7 +129,7 @@ export const about = {
   facts: [
     { label: "School", value: "University of Waterloo" },
     { label: "Degree", value: "Honours Bachelor of Mathematics" },
-    { label: "Graduating", value: "Fall 2031 (expected)" },
+    { label: "Graduating", value: "2030 (expected)" },
     { label: "Based in", value: "Brampton, Ontario" },
     { label: "Seeking", value: "Internship and co-op positions" },
   ],
