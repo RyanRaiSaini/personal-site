@@ -14,9 +14,10 @@ import type { resume as Base, ResumeEntry, ResumeSection } from "./resume";
 
 type Resume = typeof Base;
 
-export type VersionId = "data" | "product" | "software" | "ai" | "qa" | "fanatics";
+export type VersionId = "dataeng" | "data" | "product" | "software" | "ai" | "qa" | "fanatics";
 
 export const versionNames: Record<VersionId, string> = {
+  dataeng: "Data engineering",
   data: "Data & analytics",
   product: "Product management",
   software: "Software engineering",
@@ -100,6 +101,12 @@ export function makeVersions(resume: Resume): Record<VersionId, Resume> {
       "Built a **Python** data pipeline that fits every player’s rating to real Basketball-Reference statistics and honours (usage, win shares, All-NBA), keeping 2026–27 rosters current",
     tdLive:
       "Shipped live multiplayer draft rooms for up to **8 players** that stay in sync in under a second (**800 ms** updates on a shared server clock), backed by **700+ automated tests** and released in **11 languages**",
+    tdEtl:
+      "Built a **Python** (NumPy) batch pipeline that ingests Basketball-Reference season, team and salary pages for **1957–2026**, cleans and joins them by player, season and team, and writes **20,000+ player-seasons** to one versioned module per season",
+    tdModel:
+      "Rated every player with a formula fitted to hand-checked ratings (box plus-minus, usage, win shares, honours), with a separate fit for pre-1984 seasons whose stats were never recorded, and real contracts scaled to each season’s cap",
+    tdIngest:
+      "Designed an idempotent event-ingestion API on Vercel serverless functions and blob storage: each event is validated, rate-limited and stored once per (event, day, anonymous player), so retries never double-count and no personal data is kept",
     tdTests:
       "Wrote **700+ automated tests** (Vitest unit tests, Playwright end-to-end flows, API fuzzing and long-running soak tests) that gate every release of the game and its server",
     tdAgents:
@@ -127,11 +134,29 @@ export function makeVersions(resume: Resume): Record<VersionId, Resume> {
     test: "TypeScript, Vitest, Playwright, Python, Upstash Redis, Vercel",
   };
 
+  const dataTools = "Python, NumPy, TypeScript, Vercel Functions, Blob storage, Upstash Redis";
+
   const leadership: ResumeSection = { heading: "Leadership", entries: [baseWish] };
 
   // ---- the versions ----
 
   return {
+    // Data engineering: pipelines, ETL, ingestion and data platforms.
+    // Evidence: scripts/rosters (batch ETL) and api/metrics.ts
+    // (idempotent ingestion) in Ten Deep; BHive's research pipeline.
+    dataeng: build(
+      [
+        { heading: "Projects", entries: [tenDeep(dataTools, [B.tdEtl, B.tdModel, B.tdIngest, B.tdLaunch]), empyrean([B.empPipeline])] },
+        { heading: "Experience", entries: [bhive([B.bhivePipeline, B.bhiveRegistry]), bdc([B.bdcEvents])] },
+        leadership,
+      ],
+      [
+        { label: "Languages", value: "Python, TypeScript, JavaScript, Java, Racket" },
+        { label: "Data Engineering", value: "Batch ETL, web scraping, data cleaning, joins and validation, idempotent event ingestion, NumPy, pandas, Excel" },
+        { label: "Tools & Platforms", value: "Git/GitHub, Vercel (Functions, Blob), Upstash Redis, FastAPI, Claude Code, Cursor" },
+      ],
+    ),
+
     // Banks' data, analytics and data-specialist roles
     data: build(
       [
