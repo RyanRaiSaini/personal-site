@@ -10,6 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "resume": "node scripts/build-resume-pdf.mjs",
     "resumes:tailored": "node scripts/build-tailored-resumes.mjs",
+    "resume:latex": "node scripts/resume-latex.mjs",
     "resume:image": "node scripts/resume-image.mjs",
     "photos": "node scripts/optimize-photos.mjs",
     "shots": "node scripts/shots.mjs",
