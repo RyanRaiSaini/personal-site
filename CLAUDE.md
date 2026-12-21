@@ -16,6 +16,7 @@ This is Ryan Rai Saini's personal site: a portfolio set inside a 3D football sta
 
 - All text lives in `app/data/portfolio.ts`, the résumé in `app/data/resume.ts`. Do not hard-code copy in components.
 - The public résumé must never include a phone number.
+- Tailored résumés (`app/data/resumeVersions.ts`, and any per-company copy) use the words of `app/data/resume.ts` exactly. They may only change the order of sections and bullets and drop bullets to fit; never reword a bullet, add one, or change the skills (Ryan's rule on 2026-12-21).
 - No official Real Madrid assets: no crest, no official kit design, no sponsor logos, no anthem audio, no photos of players. The kit is plain white with a name and number. The boards round the pitch and the ring of screens stay blank (Ryan asked for no sponsors on 2026-11-19): no words, logos or sponsors. The pitch boards are switched on and glow plain club blue (Ryan chose "keep them lit" on 2026-11-24).
 - "Number 8" appears on Ryan's shirt and nowhere else: not in headings, badges, the tab icon or the rooms.
 - The credit for the scan the stadium was measured from (`colophon.credits`) is required by its licence. Do not remove it. Sources and licences are in `docs/redesign/ASSETS.md`.

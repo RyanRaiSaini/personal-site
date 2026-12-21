@@ -4,16 +4,15 @@
 //
 //     npm run resume:latex        (writes resumes-out/master/main.tex)
 //
-// The master holds every true bullet from app/data/resume.ts and from
-// each tailored version in app/data/resumeVersions.ts, so a tailoring
-// tool can choose from all of them. It can run past one page; tailored
-// copies are cut to one. No phone number: the public rules apply here too.
+// The master is my résumé exactly as app/data/resume.ts has it: same
+// words, same order. A tailored copy may only reorder bullets and
+// sections and drop bullets to fit (Ryan's rule, 2026-12-21); it never
+// rewords one. No phone number: the public rules apply here too.
 // ------------------------------------------------------------------
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { resume } from "../app/data/resume.ts";
-import { makeVersions } from "../app/data/resumeVersions.ts";
 
 const OUT = path.resolve("resumes-out/master");
 
@@ -42,21 +41,8 @@ function titleLine(title) {
   return [`\\textbf{${tex(role)}}`, `\\emph{${tex(company)}}`, ...rest.map(tex)].join(" $\\cdot$ ");
 }
 
-// One entry per thing I did, with every bullet any version uses for it.
-const key = (title) => title.split(/ \| | · /)[0].trim();
 function master() {
-  const sections = resume.sections.map((s) => ({ heading: s.heading, entries: s.entries.map((e) => ({ ...e, bullets: [...e.bullets] })) }));
-  const find = (k) => sections.flatMap((s) => s.entries).find((e) => key(e.title) === k);
-  const skills = new Map(resume.skills.map((s) => [s.label, s.value]));
-  for (const v of Object.values(makeVersions(resume))) {
-    for (const s of v.sections) for (const e of s.entries) {
-      const mine = find(key(e.title));
-      if (!mine) continue;
-      for (const b of e.bullets) if (!mine.bullets.includes(b)) mine.bullets.push(b);
-    }
-    for (const s of v.skills) if (!skills.has(s.label)) skills.set(s.label, s.value);
-  }
-  return { sections, skills: [...skills].map(([label, value]) => ({ label, value })) };
+  return { sections: resume.sections, skills: resume.skills };
 }
 
 const PREAMBLE = String.raw`\documentclass[letterpaper,11pt]{article}

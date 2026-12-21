@@ -623,3 +623,8 @@ Ryan could not get into the 3D tour on his laptop: the site opened on the match 
 - **Ten Deep** joins the projects. Its numbers come from its code (20,000+ player-seasons, 700+ tests, 11 languages, live rooms for up to 8 kept in sync by 800 ms updates, ratings fitted to Basketball-Reference) and from Ryan (a peak of 350+ players).
 - **Tailored versions** for applications: `app/data/resumeVersions.ts` (data, product, software, AI, QA and Fanatics). `npm run resumes:tailored` writes them to `resumes-out/`, which git ignores; the site never shows them. The PDF drawing moved to `scripts/resume-pdf.mjs`, shared by both builds.
 - The ticket office's picture of the résumé was taken again (`npm run resume:image`).
+
+### Tailored résumés keep the original words (2026-12-21)
+
+- Ryan's rule: a tailored résumé changes only the order of sections and bullets and how many bullets are kept. Every version in `app/data/resumeVersions.ts` is now picked from the bullets of `app/data/resume.ts` by position; the reworded bullets and extra skills lines are gone (the earlier Fanatics wording is in git history).
+- `npm run resume:latex` writes the original résumé as LaTeX, unchanged, for the per-posting tailoring tool.
