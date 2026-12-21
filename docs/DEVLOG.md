@@ -628,3 +628,4 @@ Ryan could not get into the 3D tour on his laptop: the site opened on the match 
 
 - Ryan's rule: a tailored résumé changes only the order of sections and bullets and how many bullets are kept. Every version in `app/data/resumeVersions.ts` is now picked from the bullets of `app/data/resume.ts` by position; the reworded bullets and extra skills lines are gone (the earlier Fanatics wording is in git history).
 - `npm run resume:latex` writes the original résumé as LaTeX, unchanged, for the per-posting tailoring tool.
+- Later the same day: every version keeps the base layout too (Education, Experience, Projects, Leadership; entries in place). A version now only reorders and trims the bullets inside each entry, set per entry in `makeVersions`.
