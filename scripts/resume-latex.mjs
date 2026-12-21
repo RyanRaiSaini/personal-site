@@ -70,8 +70,8 @@ const PREAMBLE = String.raw`\documentclass[letterpaper,11pt]{article}
 \addtolength{\oddsidemargin}{-0.5in}
 \addtolength{\evensidemargin}{-0.5in}
 \addtolength{\textwidth}{1in}
-\addtolength{\topmargin}{-.5in}
-\addtolength{\textheight}{1.0in}
+\addtolength{\topmargin}{-.3in}
+\addtolength{\textheight}{0.6in}
 \urlstyle{same}
 \raggedbottom
 \raggedright
